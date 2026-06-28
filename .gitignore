@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Production builds
+client/build/
+
+# Local env files containing secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/ .env
+**/.env
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Server temporary/generated directories
+server/uploads/
+server/pdfs/
+server/logs/
+
+# Editor / System directories
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

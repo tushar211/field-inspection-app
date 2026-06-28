@@ -1,0 +1,332 @@
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const db = require('../config/db');
+require('dotenv').config();
+
+const JWT_SECRET = process.env.JWT_SECRET;
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+};
+
+// Admin Login
+exports.adminLogin = async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Email and password are required.',
+      error: 'Bad Request'
+    });
+  }
+
+  try {
+    const result = await db.query('SELECT * FROM users WHERE email = $1 AND role = $2', [email.toLowerCase(), 'admin']);
+    
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid email or password.',
+        error: 'Unauthorized'
+      });
+    }
+
+    const user = result.rows[0];
+
+    if (!user.is_active) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        message: 'Your account has been deactivated.',
+        error: 'Forbidden'
+      });
+    }
+
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+    if (!isValidPassword) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid email or password.',
+        error: 'Unauthorized'
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, name: user.name, email: user.email, role: user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.cookie('token', token, COOKIE_OPTIONS);
+
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      },
+      message: 'Admin logged in successfully.',
+      error: null
+    });
+  } catch (error) {
+    console.error('Error in adminLogin:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Internal server error.',
+      error: error.message
+    });
+  }
+};
+
+// Engineer Login
+exports.engineerLogin = async (req, res) => {
+  const { engineer_id, password } = req.body;
+
+  if (!engineer_id || !password) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Engineer ID and password are required.',
+      error: 'Bad Request'
+    });
+  }
+
+  try {
+    const result = await db.query('SELECT * FROM users WHERE engineer_id = $1 AND role = $2', [engineer_id, 'engineer']);
+    
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid Engineer ID or password.',
+        error: 'Unauthorized'
+      });
+    }
+
+    const user = result.rows[0];
+
+    if (!user.is_active) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        message: 'Your account has been deactivated.',
+        error: 'Forbidden'
+      });
+    }
+
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+    if (!isValidPassword) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid Engineer ID or password.',
+        error: 'Unauthorized'
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, name: user.name, engineer_id: user.engineer_id, role: user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.cookie('token', token, COOKIE_OPTIONS);
+
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        engineer_id: user.engineer_id,
+        role: user.role
+      },
+      message: 'Engineer logged in successfully.',
+      error: null
+    });
+  } catch (error) {
+    console.error('Error in engineerLogin:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Internal server error.',
+      error: error.message
+    });
+  }
+};
+
+// Send OTP
+exports.sendOtp = async (req, res) => {
+  const { mobile } = req.body;
+
+  if (!mobile) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Mobile number is required.',
+      error: 'Bad Request'
+    });
+  }
+
+  try {
+    // Generate 6 digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
+
+    // Save to otp_logs
+    await db.query(
+      'INSERT INTO otp_logs (mobile, otp, expires_at, used) VALUES ($1, $2, $3, $4)',
+      [mobile, otp, expiresAt, false]
+    );
+
+    // Mock OTP logic
+    console.log(`\n========================================`);
+    console.log(`[MOCK OTP] Mobile: ${mobile} | OTP: ${otp}`);
+    console.log(`========================================\n`);
+
+    return res.json({
+      success: true,
+      data: null,
+      message: `OTP sent successfully. (Mocked - check server console)`,
+      error: null
+    });
+  } catch (error) {
+    console.error('Error in sendOtp:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Failed to send OTP.',
+      error: error.message
+    });
+  }
+};
+
+// Verify OTP & Client Login
+exports.verifyOtp = async (req, res) => {
+  const { mobile, otp } = req.body;
+
+  if (!mobile || !otp) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Mobile number and OTP are required.',
+      error: 'Bad Request'
+    });
+  }
+
+  try {
+    // Check if matching, unused, and active OTP exists
+    const otpResult = await db.query(
+      'SELECT * FROM otp_logs WHERE mobile = $1 AND otp = $2 AND used = FALSE AND expires_at > NOW() ORDER BY id DESC LIMIT 1',
+      [mobile, otp]
+    );
+
+    if (otpResult.rows.length === 0) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        message: 'Invalid or expired OTP.',
+        error: 'Bad Request'
+      });
+    }
+
+    const log = otpResult.rows[0];
+
+    // Mark OTP as used
+    await db.query('UPDATE otp_logs SET used = TRUE WHERE id = $1', [log.id]);
+
+    // Check if client user exists in the database
+    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role = $2', [mobile, 'client']);
+    let user;
+
+    if (userResult.rows.length === 0) {
+      // Auto-create client user if not exists (dynamic signup/onboarding)
+      const insertResult = await db.query(
+        'INSERT INTO users (name, mobile, role, is_active) VALUES ($1, $2, $3, $4) RETURNING *',
+        [`Client (${mobile})`, mobile, 'client', true]
+      );
+      user = insertResult.rows[0];
+    } else {
+      user = userResult.rows[0];
+    }
+
+    if (!user.is_active) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        message: 'Your account has been deactivated.',
+        error: 'Forbidden'
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, name: user.name, mobile: user.mobile, role: user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.cookie('token', token, COOKIE_OPTIONS);
+
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        mobile: user.mobile,
+        role: user.role
+      },
+      message: 'Client logged in successfully.',
+      error: null
+    });
+  } catch (error) {
+    console.error('Error in verifyOtp:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Internal server error during verification.',
+      error: error.message
+    });
+  }
+};
+
+// Check Auth Status (Self)
+exports.getSelf = async (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      data: null,
+      message: 'Not authenticated.',
+      error: 'Unauthorized'
+    });
+  }
+
+  return res.json({
+    success: true,
+    data: req.user,
+    message: 'User authentication verified.',
+    error: null
+  });
+};
+
+// Logout
+exports.logout = async (req, res) => {
+  res.clearCookie('token', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+  });
+  return res.json({
+    success: true,
+    data: null,
+    message: 'Logged out successfully.',
+    error: null
+  });
+};

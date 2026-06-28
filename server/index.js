@@ -1,0 +1,136 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+const morgan = require('morgan');
+const path = require('path');
+const fs = require('fs');
+const bcrypt = require('bcrypt');
+const db = require('./config/db');
+
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Ensure logs, uploads, and pdfs directories exist
+const logsDir = path.join(__dirname, 'logs');
+const uploadsDir = path.join(__dirname, 'uploads');
+const pdfsDir = path.join(__dirname, 'pdfs');
+
+[logsDir, uploadsDir, pdfsDir].forEach(dir => {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+});
+
+// Configure Morgan logging
+// Access Log - logs all standard requests
+const accessLogStream = fs.createWriteStream(path.join(logsDir, 'access.log'), { flags: 'a' });
+app.use(morgan('combined', { stream: accessLogStream }));
+app.use(morgan('dev')); // Console logging for developer visual check
+
+// Security Middlewares
+app.use(
+  helmet({
+    crossOriginResourcePolicy: false, // Allows cross-origin image loading in local dev
+    contentSecurityPolicy: false // Disable CSP restrictions for local development testing
+  })
+);
+
+// Hide X-Powered-By header
+app.disable('x-powered-by');
+
+// CORS configurations
+const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+app.use(
+  cors({
+    origin: clientUrl,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
+  })
+);
+
+// Standard parsers
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// Serve uploads and pdfs statically for development and backup reference
+app.use('/uploads', express.static(uploadsDir));
+app.use('/pdfs', express.static(pdfsDir));
+
+// Serve React frontend static files (unconditionally registered)
+const buildPath = path.join(__dirname, '../client/build');
+app.use(express.static(buildPath));
+
+// Mount API routes
+const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const engineerRoutes = require('./routes/engineerRoutes');
+const clientRoutes = require('./routes/clientRoutes');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/engineer', engineerRoutes);
+app.use('/api/client', clientRoutes);
+
+// Wildcard route to serve React index.html (dynamically checking existence)
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    return next();
+  }
+  const indexPath = path.join(buildPath, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  next();
+});
+
+// Global Error Handler
+const errorLogStream = fs.createWriteStream(path.join(logsDir, 'error.log'), { flags: 'a' });
+app.use((err, req, res, next) => {
+  const timestamp = new Date().toISOString();
+  const logMessage = `[${timestamp}] ${req.method} ${req.url} - Error: ${err.message}\nStack: ${err.stack}\n\n`;
+  errorLogStream.write(logMessage);
+  console.error(err);
+
+  // Return standard JSON response format
+  return res.status(err.status || 500).json({
+    success: false,
+    data: null,
+    message: err.message || 'Internal server error.',
+    error: process.env.NODE_ENV === 'development' ? err.stack : 'ServerError'
+  });
+});
+
+// Seed default Super Admin user
+const seedSuperAdmin = async () => {
+  try {
+    const adminEmail = 'admin@fimapp.com';
+    const checkAdmin = await db.query('SELECT * FROM users WHERE email = $1 AND role = $2', [adminEmail, 'admin']);
+    
+    if (checkAdmin.rows.length === 0) {
+      console.log('Seeding default Super Admin user...');
+      const defaultPassword = 'adminpassword';
+      const saltRounds = 12;
+      const hashedPassword = await bcrypt.hash(defaultPassword, saltRounds);
+      
+      await db.query(
+        `INSERT INTO users (name, email, password_hash, role, is_active)
+         VALUES ($1, $2, $3, $4, $5)`,
+        ['Super Admin', adminEmail, hashedPassword, 'admin', true]
+      );
+      console.log(`[SEED SUCCESS] Admin user created.\nEmail: ${adminEmail}\nPassword: ${defaultPassword}`);
+    }
+  } catch (error) {
+    console.error('Error seeding Super Admin:', error);
+  }
+};
+
+// Start Server
+app.listen(PORT, async () => {
+  console.log(`FIMS Backend Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  await seedSuperAdmin();
+});
