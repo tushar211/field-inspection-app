@@ -229,6 +229,11 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
+.form-select option {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
