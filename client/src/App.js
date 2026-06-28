@@ -2,6 +2,8 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import { ThemeProvider } from './context/ThemeContext';
+import ThemeToggle from './components/ThemeToggle';
 
 // Auth Pages
 import AdminLogin from './pages/Auth/AdminLogin';
@@ -81,9 +83,11 @@ const App = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <div className="app-container">
-          <Navbar />
-          <Routes>
+        <ThemeProvider>
+          <div className="app-container">
+            <Navbar />
+            <ThemeToggle />
+            <Routes>
             {/* Landing & Shared Login Routes */}
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<ClientLogin />} />
@@ -171,7 +175,8 @@ const App = () => {
             {/* Fallback Catch-all Route */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </div>
+          </div>
+        </ThemeProvider>
       </AuthProvider>
     </BrowserRouter>
   );

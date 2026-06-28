@@ -31,7 +31,31 @@
   --radius-md: 12px;
   --radius-lg: 20px;
   
+  --bg-navbar: rgba(11, 15, 25, 0.7);
+  --bg-modal: #111827;
+  --bg-input: rgba(255, 255, 255, 0.03);
+  --bg-input-focus: rgba(255, 255, 255, 0.07);
+
   --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Light Theme Variables Override */
+.light-theme {
+  --bg-main: #f1f5f9;
+  --bg-card: rgba(255, 255, 255, 0.85);
+  --bg-card-hover: rgba(255, 255, 255, 0.95);
+  --bg-navbar: rgba(255, 255, 255, 0.85);
+  --bg-modal: #ffffff;
+  --bg-input: rgba(15, 23, 42, 0.04);
+  --bg-input-focus: rgba(15, 23, 42, 0.07);
+  --border-color: rgba(15, 23, 42, 0.08);
+  --border-color-glow: rgba(59, 130, 246, 0.25);
+  
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dark: #f8fafc;
+  
+  --shadow-main: 0 8px 32px 0 rgba(15, 23, 42, 0.06);
 }
 
 /* Global Reset */
@@ -88,7 +112,7 @@ h1, h2, h3, h4, h5, h6 {
   align-items: center;
   justify-content: space-between;
   padding: 1rem 2rem;
-  background: rgba(11, 15, 25, 0.7);
+  background: var(--bg-navbar);
   backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid var(--border-color);
   position: sticky;
@@ -187,7 +211,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .form-input, .form-select, .form-textarea {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-input);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 0.75rem 1rem;
@@ -201,7 +225,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
   border-color: var(--color-primary);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--bg-input-focus);
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
@@ -600,7 +624,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .modal-content {
-  background: #111827;
+  background: var(--bg-modal);
   border: 1px solid var(--border-color-glow);
   border-radius: var(--radius-md);
   max-width: 600px;
@@ -778,4 +802,32 @@ h1, h2, h3, h4, h5, h6 {
   .form-navigation-actions button {
     width: 100%;
   }
+}
+
+/* Floating Theme Toggle Button */
+.theme-toggle-btn {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  box-shadow: var(--shadow-main);
+  backdrop-filter: var(--glass-blur);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 9999;
+  transition: var(--transition);
+}
+
+.theme-toggle-btn:hover {
+  transform: scale(1.1);
+  border-color: var(--color-primary);
+  background: var(--bg-card-hover);
+  color: var(--color-primary);
 }
