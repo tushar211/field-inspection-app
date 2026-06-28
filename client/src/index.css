@@ -230,8 +230,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .form-select option {
-  background-color: var(--bg-main);
-  color: var(--text-main);
+  background-color: #ffffff !important;
+  color: #111827 !important;
 }
 
 /* Buttons */
