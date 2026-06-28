@@ -1,8 +1,11 @@
 import axios from 'axios';
 
 const getApiUrl = () => {
-  if (window.location.port === '3000') {
-    const host = window.location.hostname;
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL;
+  }
+  const host = window.location.hostname;
+  if (window.location.port) {
     return `http://${host}:5001/api`;
   }
   return '/api';
