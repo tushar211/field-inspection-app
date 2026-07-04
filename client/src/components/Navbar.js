@@ -15,12 +15,11 @@ const Navbar = () => {
   return (
     <nav className="navbar">
       <div className="navbar-top">
-        <div className="nav-brand" style={{ cursor: 'pointer' }} onClick={() => {
+        <div className="nav-brand" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }} onClick={() => {
           if (user.role === 'admin') navigate('/admin/dashboard');
           else if (user.role === 'engineer') navigate('/engineer/dashboard');
         }}>
-          <CheckSquare size={22} style={{ color: 'var(--color-primary)' }} />
-          <span>FIMS</span>
+          <img src="/logo.png" alt="Nandan Group Logo" style={{ height: '28px', objectFit: 'contain', display: 'block' }} />
         </div>
 
         <div className="nav-user">

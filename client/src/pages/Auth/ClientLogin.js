@@ -81,11 +81,11 @@ const ClientLogin = () => {
     <div className="auth-page">
       <div className="glass-card auth-card">
         <div className="auth-header">
-          <div style={{ display: 'inline-flex', padding: '12px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '12px', marginBottom: '1rem', color: 'var(--color-secondary)' }}>
-            <Smartphone size={32} />
+          <div style={{ display: 'inline-flex', marginBottom: '1.5rem', background: '#ffffff', padding: '12px', borderRadius: '12px' }}>
+            <img src="/logo.png" alt="Nandan Group Logo" style={{ height: '70px', objectFit: 'contain', display: 'block' }} />
           </div>
-          <h2 className="auth-title">FIMS Portal Login</h2>
-          <p className="auth-subtitle">Log in using your registered mobile number</p>
+          <h2 className="auth-title">Field Inspection Portal</h2>
+          <p className="auth-subtitle">Unified portal login for Administrators and Engineers</p>
         </div>
 
         {error && (
@@ -167,13 +167,8 @@ const ClientLogin = () => {
           </form>
         )}
 
-        <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.9rem' }}>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Are you staff?{' '}
-            <Link to="/engineer/login" style={{ color: 'var(--color-success)', textDecoration: 'none', fontWeight: 600 }}>
-              Engineer Login
-            </Link>
-          </p>
+        <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <p>Please enter your registered mobile number to receive a secure one-time passcode.</p>
         </div>
       </div>
     </div>
