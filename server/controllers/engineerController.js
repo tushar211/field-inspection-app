@@ -40,36 +40,25 @@ const getAddressFromCoordinates = async (lat, lng) => {
   }
 };
 
-// Get templates active
+// Get templates active (Legacy, returns empty list now)
 exports.getActiveTemplates = async (req, res) => {
-  try {
-    const result = await db.query('SELECT id, name, description, slides FROM templates WHERE is_active = TRUE ORDER BY id DESC');
-    return res.json({
-      success: true,
-      data: result.rows,
-      message: 'Active templates retrieved successfully.',
-      error: null
-    });
-  } catch (error) {
-    console.error('Error in getActiveTemplates:', error);
-    return res.status(500).json({
-      success: false,
-      data: null,
-      message: 'Failed to fetch templates.',
-      error: error.message
-    });
-  }
+  return res.json({
+    success: true,
+    data: [],
+    message: 'Checklist templates are deprecated.',
+    error: null
+  });
 };
 
-// Create new inspection draft
+// Create new site report draft
 exports.createInspectionDraft = async (req, res) => {
-  const { template_id, client_mobile, client_name } = req.body;
+  const { siteName } = req.body;
 
-  if (!template_id || !client_mobile) {
+  if (!siteName) {
     return res.status(400).json({
       success: false,
       data: null,
-      message: 'Template ID and client mobile number are required.',
+      message: 'Site name is required.',
       error: 'Bad Request'
     });
   }
@@ -77,32 +66,19 @@ exports.createInspectionDraft = async (req, res) => {
   try {
     const engineerId = req.user.id;
 
-    // Find or create client
-    let clientResult = await db.query('SELECT id FROM users WHERE mobile = $1 AND role = $2', [client_mobile, 'client']);
-    let clientId;
-
-    if (clientResult.rows.length === 0) {
-      const name = client_name || `Client (${client_mobile})`;
-      const insertClient = await db.query(
-        'INSERT INTO users (name, mobile, role, is_active) VALUES ($1, $2, $3, $4) RETURNING id',
-        [name, client_mobile, 'client', true]
-      );
-      clientId = insertClient.rows[0].id;
-    } else {
-      clientId = clientResult.rows[0].id;
-    }
-
+    // Create inspection row using NULL for template_id and client_id
+    // form_data stores the siteName and an empty slides list
     const result = await db.query(
       `INSERT INTO inspections (template_id, engineer_id, client_id, status, form_data) 
-       VALUES ($1, $2, $3, $4, $5) 
+       VALUES (NULL, $1, NULL, $2, $3) 
        RETURNING *`,
-      [template_id, engineerId, clientId, 'draft', '{}']
+      [engineerId, 'draft', JSON.stringify({ siteName, slides: [] })]
     );
 
     return res.status(201).json({
       success: true,
       data: result.rows[0],
-      message: 'Inspection draft created successfully.',
+      message: 'Site draft created successfully.',
       error: null
     });
   } catch (error) {
@@ -110,16 +86,25 @@ exports.createInspectionDraft = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to create draft.',
+      message: 'Failed to create site draft.',
       error: error.message
     });
   }
 };
 
-// Update inspection draft (Save Progress)
+// Update site report draft (Save Slides / Reorder / Title edits)
 exports.updateInspectionDraft = async (req, res) => {
   const { id } = req.params;
-  const { form_data, client_mobile, client_name } = req.body;
+  const { form_data } = req.body; // Expects { siteName, slides: [...] }
+
+  if (!form_data || !form_data.siteName) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Form data containing siteName and slides array is required.',
+      error: 'Bad Request'
+    });
+  }
 
   try {
     const engineerId = req.user.id;
@@ -130,7 +115,7 @@ exports.updateInspectionDraft = async (req, res) => {
       return res.status(404).json({
         success: false,
         data: null,
-        message: 'Inspection not found.',
+        message: 'Site not found.',
         error: 'Not Found'
       });
     }
@@ -140,7 +125,7 @@ exports.updateInspectionDraft = async (req, res) => {
       return res.status(403).json({
         success: false,
         data: null,
-        message: 'Access denied. You cannot modify another engineer\'s inspection.',
+        message: 'Access denied.',
         error: 'Forbidden'
       });
     }
@@ -149,41 +134,23 @@ exports.updateInspectionDraft = async (req, res) => {
       return res.status(400).json({
         success: false,
         data: null,
-        message: 'Cannot update a completed inspection.',
+        message: 'Cannot update a submitted site report.',
         error: 'Bad Request'
       });
     }
 
-    // Optional: update client link if client mobile is changed
-    let clientId = inspection.client_id;
-    if (client_mobile) {
-      let clientResult = await db.query('SELECT id FROM users WHERE mobile = $1 AND role = $2', [client_mobile, 'client']);
-      if (clientResult.rows.length === 0) {
-        const name = client_name || `Client (${client_mobile})`;
-        const insertClient = await db.query(
-          'INSERT INTO users (name, mobile, role, is_active) VALUES ($1, $2, $3, $4) RETURNING id',
-          [name, client_mobile, 'client', true]
-        );
-        clientId = insertClient.rows[0].id;
-      } else {
-        clientId = clientResult.rows[0].id;
-      }
-    }
-
-    const updatedFormData = form_data ? JSON.stringify(form_data) : inspection.form_data;
-
     const result = await db.query(
       `UPDATE inspections 
-       SET form_data = $1, client_id = $2 
-       WHERE id = $3 
+       SET form_data = $1 
+       WHERE id = $2 
        RETURNING *`,
-      [updatedFormData, clientId, id]
+      [JSON.stringify(form_data), id]
     );
 
     return res.json({
       success: true,
       data: result.rows[0],
-      message: 'Draft saved successfully.',
+      message: 'Site slides saved successfully.',
       error: null
     });
   } catch (error) {
@@ -191,17 +158,14 @@ exports.updateInspectionDraft = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to save draft details.',
+      message: 'Failed to save site slides.',
       error: error.message
     });
   }
 };
 
-// Upload image and geocode location
+// Upload image and return file path
 exports.uploadInspectionImage = async (req, res) => {
-  const { id } = req.params;
-  const { slide_index, type, gps_lat, gps_lng } = req.body;
-
   if (!req.file) {
     return res.status(400).json({
       success: false,
@@ -211,75 +175,16 @@ exports.uploadInspectionImage = async (req, res) => {
     });
   }
 
-  if (slide_index === undefined || !type) {
-    // Delete file since upload is invalid
-    fs.unlinkSync(req.file.path);
-    return res.status(400).json({
-      success: false,
-      data: null,
-      message: 'Slide index and image type (before/after/regular) are required.',
-      error: 'Bad Request'
-    });
-  }
-
   try {
-    const engineerId = req.user.id;
-
-    // Check inspection exists and belongs to this engineer
-    const inspectionCheck = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
-    if (inspectionCheck.rows.length === 0) {
-      fs.unlinkSync(req.file.path);
-      return res.status(404).json({
-        success: false,
-        data: null,
-        message: 'Inspection not found.',
-        error: 'Not Found'
-      });
-    }
-
-    const inspection = inspectionCheck.rows[0];
-    if (inspection.engineer_id !== engineerId) {
-      fs.unlinkSync(req.file.path);
-      return res.status(403).json({
-        success: false,
-        data: null,
-        message: 'Access denied.',
-        error: 'Forbidden'
-      });
-    }
-
-    // Geocode GPS coordinates if present
-    let address = null;
-    let lat = null;
-    let lng = null;
-
-    if (gps_lat && gps_lng) {
-      lat = parseFloat(gps_lat);
-      lng = parseFloat(gps_lng);
-      address = await getAddressFromCoordinates(lat, lng);
-    }
-
-    // Generate path to store in DB (relative to client serving)
-    // Multer saves to /server/uploads/file.jpg. We return /uploads/file.jpg
     const relativeFilePath = `/uploads/${path.basename(req.file.path)}`;
-
-    // Insert image metadata
-    const result = await db.query(
-      `INSERT INTO images (inspection_id, slide_index, type, file_path, gps_lat, gps_lng, address, captured_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-       RETURNING *`,
-      [id, parseInt(slide_index), type, relativeFilePath, lat, lng, address]
-    );
-
     return res.status(201).json({
       success: true,
-      data: result.rows[0],
-      message: 'Image uploaded and geocoded successfully.',
+      data: { filePath: relativeFilePath },
+      message: 'Image uploaded successfully.',
       error: null
     });
   } catch (error) {
     console.error('Error in uploadInspectionImage:', error);
-    // Cleanup physical file on DB failure
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
@@ -292,7 +197,7 @@ exports.uploadInspectionImage = async (req, res) => {
   }
 };
 
-// Submit final inspection
+// Submit final site report
 exports.submitInspection = async (req, res) => {
   const { id } = req.params;
   const { form_data } = req.body;
@@ -300,13 +205,13 @@ exports.submitInspection = async (req, res) => {
   try {
     const engineerId = req.user.id;
 
-    // Check inspection
+    // Check inspection exists and belongs to this engineer
     const inspectionCheck = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
     if (inspectionCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,
         data: null,
-        message: 'Inspection not found.',
+        message: 'Site not found.',
         error: 'Not Found'
       });
     }
@@ -325,7 +230,7 @@ exports.submitInspection = async (req, res) => {
       return res.status(400).json({
         success: false,
         data: null,
-        message: 'Inspection is already submitted.',
+        message: 'Site report has already been submitted.',
         error: 'Bad Request'
       });
     }
@@ -344,17 +249,15 @@ exports.submitInspection = async (req, res) => {
     const pdfGenerator = require('../utils/pdfGenerator');
     try {
       await pdfGenerator.generatePdf(id);
-      console.log(`[PDF SUCCESS] Report for inspection #${id} generated successfully.`);
+      console.log(`[PDF SUCCESS] Report for site #${id} generated successfully.`);
     } catch (pdfError) {
       console.error('[PDF ERROR] Failed to auto-generate PDF report on submission:', pdfError);
-      // We do not roll back the transaction/status since the inspection is technically submitted.
-      // The admin can click 'Download PDF' and trigger regeneration dynamically if needed.
     }
 
     return res.json({
       success: true,
       data: { id, status: 'submitted' },
-      message: 'Inspection submitted successfully and PDF report queued/generated.',
+      message: 'Site report submitted successfully and PDF report generated.',
       error: null
     });
   } catch (error) {
@@ -362,30 +265,24 @@ exports.submitInspection = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to submit inspection.',
+      message: 'Failed to submit site report.',
       error: error.message
     });
   }
 };
 
-// Get inspections assigned to/created by the logged-in engineer
+// Get site reports created by the logged-in engineer
 exports.getEngineerInspections = async (req, res) => {
   try {
     const engineerId = req.user.id;
     const result = await db.query(
       `SELECT 
         i.id, 
-        i.template_id, 
-        t.name as template_name,
-        i.client_id,
-        cl.name as client_name,
-        cl.mobile as client_mobile,
         i.status,
+        i.form_data,
         i.created_at,
         i.submitted_at
       FROM inspections i
-      LEFT JOIN templates t ON i.template_id = t.id
-      LEFT JOIN users cl ON i.client_id = cl.id
       WHERE i.engineer_id = $1
       ORDER BY i.id DESC`,
       [engineerId]
@@ -394,7 +291,7 @@ exports.getEngineerInspections = async (req, res) => {
     return res.json({
       success: true,
       data: result.rows,
-      message: 'Your inspections list retrieved successfully.',
+      message: 'Sites list retrieved successfully.',
       error: null
     });
   } catch (error) {
@@ -402,13 +299,13 @@ exports.getEngineerInspections = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to retrieve inspections.',
+      message: 'Failed to retrieve sites list.',
       error: error.message
     });
   }
 };
 
-// Get details of a single inspection belonging to the logged-in engineer
+// Get details of a single site report belonging to the logged-in engineer
 exports.getEngineerInspectionById = async (req, res) => {
   const { id } = req.params;
   const engineerId = req.user.id;
@@ -417,19 +314,11 @@ exports.getEngineerInspectionById = async (req, res) => {
     const result = await db.query(
       `SELECT 
         i.id, 
-        i.template_id, 
-        t.name as template_name,
-        t.slides as template_slides,
-        i.client_id,
-        cl.name as client_name,
-        cl.mobile as client_mobile,
         i.status,
         i.form_data,
         i.created_at,
         i.submitted_at
       FROM inspections i
-      LEFT JOIN templates t ON i.template_id = t.id
-      LEFT JOIN users cl ON i.client_id = cl.id
       WHERE i.id = $1 AND i.engineer_id = $2`,
       [id, engineerId]
     );
@@ -438,24 +327,18 @@ exports.getEngineerInspectionById = async (req, res) => {
       return res.status(404).json({
         success: false,
         data: null,
-        message: 'Inspection draft not found or access denied.',
+        message: 'Site report not found or access denied.',
         error: 'Not Found'
       });
     }
 
     const inspection = result.rows[0];
 
-    // Fetch images
-    const imagesResult = await db.query(
-      'SELECT id, slide_index, type, file_path, gps_lat, gps_lng, address, captured_at FROM images WHERE inspection_id = $1 ORDER BY id ASC',
-      [id]
-    );
-    inspection.images = imagesResult.rows;
-
+    // Return the report details. Images are embedded directly inside the form_data slides.
     return res.json({
       success: true,
       data: inspection,
-      message: 'Inspection details retrieved successfully.',
+      message: 'Site details retrieved successfully.',
       error: null
     });
   } catch (error) {
@@ -463,7 +346,73 @@ exports.getEngineerInspectionById = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to retrieve inspection details.',
+      message: 'Failed to retrieve site details.',
+      error: error.message
+    });
+  }
+};
+
+// Serving inspection PPTX
+exports.downloadInspectionPptx = async (req, res) => {
+  const { id } = req.params;
+  const engineerId = req.user.id;
+
+  try {
+    const inspectionCheck = await db.query('SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2', [id, engineerId]);
+    if (inspectionCheck.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'Site report not found.',
+        error: 'Not Found'
+      });
+    }
+
+    const pptxGenerator = require('../utils/pptxGenerator');
+    const buffer = await pptxGenerator.generatePptx(id);
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'Content-Disposition': `attachment; filename=site-${id}.pptx`
+    });
+    return res.send(buffer);
+  } catch (error) {
+    console.error('Error in downloadInspectionPptx:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Failed to generate PowerPoint slide.',
+      error: error.message
+    });
+  }
+};
+
+// Serving inspection PDF (for engineers to download directly)
+exports.downloadInspectionPdf = async (req, res) => {
+  const { id } = req.params;
+  const engineerId = req.user.id;
+
+  try {
+    const inspectionCheck = await db.query('SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2', [id, engineerId]);
+    if (inspectionCheck.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'Site report not found.',
+        error: 'Not Found'
+      });
+    }
+
+    const pdfGenerator = require('../utils/pdfGenerator');
+    const pdfPath = await pdfGenerator.generatePdf(id);
+
+    return res.download(pdfPath, `site-${id}.pdf`);
+  } catch (error) {
+    console.error('Error in downloadInspectionPdf:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Failed to generate PDF report.',
       error: error.message
     });
   }

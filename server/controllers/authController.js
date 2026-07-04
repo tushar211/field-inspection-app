@@ -177,6 +177,17 @@ exports.sendOtp = async (req, res) => {
   }
 
   try {
+    // Validate that the mobile number exists for an admin or engineer
+    const userCheck = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3)', [mobile, 'admin', 'engineer']);
+    if (userCheck.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'No registered Admin or Engineer account found with this mobile number.',
+        error: 'Not Found'
+      });
+    }
+
     // Generate 6 digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
@@ -194,7 +205,7 @@ exports.sendOtp = async (req, res) => {
 
     return res.json({
       success: true,
-      data: null,
+      data: process.env.NODE_ENV === 'production' ? null : { otp },
       message: `OTP sent successfully. (Mocked - check server console)`,
       error: null
     });
@@ -209,7 +220,7 @@ exports.sendOtp = async (req, res) => {
   }
 };
 
-// Verify OTP & Client Login
+// Verify OTP & Unified Login (Admin and Engineer)
 exports.verifyOtp = async (req, res) => {
   const { mobile, otp } = req.body;
 
@@ -243,20 +254,19 @@ exports.verifyOtp = async (req, res) => {
     // Mark OTP as used
     await db.query('UPDATE otp_logs SET used = TRUE WHERE id = $1', [log.id]);
 
-    // Check if client user exists in the database
-    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role = $2', [mobile, 'client']);
-    let user;
-
+    // Check if user exists in the database
+    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3)', [mobile, 'admin', 'engineer']);
+    
     if (userResult.rows.length === 0) {
-      // Auto-create client user if not exists (dynamic signup/onboarding)
-      const insertResult = await db.query(
-        'INSERT INTO users (name, mobile, role, is_active) VALUES ($1, $2, $3, $4) RETURNING *',
-        [`Client (${mobile})`, mobile, 'client', true]
-      );
-      user = insertResult.rows[0];
-    } else {
-      user = userResult.rows[0];
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'User account not found or access denied.',
+        error: 'Not Found'
+      });
     }
+
+    const user = userResult.rows[0];
 
     if (!user.is_active) {
       return res.status(403).json({
@@ -268,7 +278,7 @@ exports.verifyOtp = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, name: user.name, mobile: user.mobile, role: user.role },
+      { id: user.id, name: user.name, mobile: user.mobile, role: user.role, engineer_id: user.engineer_id || null },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -281,9 +291,10 @@ exports.verifyOtp = async (req, res) => {
         id: user.id,
         name: user.name,
         mobile: user.mobile,
-        role: user.role
+        role: user.role,
+        engineer_id: user.engineer_id || null
       },
-      message: 'Client logged in successfully.',
+      message: 'Logged in successfully.',
       error: null
     });
   } catch (error) {

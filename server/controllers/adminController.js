@@ -557,3 +557,37 @@ exports.downloadInspectionPdf = async (req, res) => {
     });
   }
 };
+
+// Serving inspection PPTX
+exports.downloadInspectionPptx = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const inspectionCheck = await db.query('SELECT status FROM inspections WHERE id = $1', [id]);
+    if (inspectionCheck.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'Site report not found.',
+        error: 'Not Found'
+      });
+    }
+
+    const pptxGenerator = require('../utils/pptxGenerator');
+    const buffer = await pptxGenerator.generatePptx(id);
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'Content-Disposition': `attachment; filename=site-${id}.pptx`
+    });
+    return res.send(buffer);
+  } catch (error) {
+    console.error('Error in downloadInspectionPptx:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Failed to generate PowerPoint slide.',
+      error: error.message
+    });
+  }
+};

@@ -200,9 +200,9 @@ const Templates = () => {
 
   return (
     <div className="main-content">
-      <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontSize: '2.5rem', fontWeight: 800, fontFamily: 'var(--font-title)' }}>Inspection Templates</h1>
-        <p style={{ color: 'var(--text-muted)' }}>Build and configure slides and form steps for field inspections</p>
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h1 className="page-title">Inspection Templates</h1>
+        <p className="page-subtitle">Build and configure slides and form steps for field inspections</p>
       </div>
 
       {success && (

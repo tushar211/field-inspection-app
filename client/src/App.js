@@ -6,8 +6,6 @@ import { ThemeProvider } from './context/ThemeContext';
 import ThemeToggle from './components/ThemeToggle';
 
 // Auth Pages
-import AdminLogin from './pages/Auth/AdminLogin';
-import EngineerLogin from './pages/Auth/EngineerLogin';
 import ClientLogin from './pages/Auth/ClientLogin';
 
 // Admin Pages
@@ -20,10 +18,6 @@ import AdminInspectionDetail from './pages/Admin/InspectionDetail';
 // Engineer Pages
 import EngineerDashboard from './pages/Engineer/Dashboard';
 import EngineerInspectionForm from './pages/Engineer/InspectionForm';
-
-// Client Pages
-import ClientDashboard from './pages/Client/Dashboard';
-import ClientInspectionDetail from './pages/Client/InspectionDetail';
 
 // Role Guard Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -91,8 +85,8 @@ const App = () => {
             {/* Landing & Shared Login Routes */}
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<ClientLogin />} />
-            <Route path="/admin" element={<AdminLogin />} />
-            <Route path="/engineer/login" element={<EngineerLogin />} />
+            <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+            <Route path="/engineer/login" element={<Navigate to="/login" replace />} />
 
             {/* Admin Dashboard Protected Routes */}
             <Route
@@ -150,24 +144,6 @@ const App = () => {
               element={
                 <ProtectedRoute allowedRoles={['engineer']}>
                   <EngineerInspectionForm />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Client Dashboard Protected Routes */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['client']}>
-                  <ClientDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/inspections/:id"
-              element={
-                <ProtectedRoute allowedRoles={['client']}>
-                  <ClientInspectionDetail />
                 </ProtectedRoute>
               }
             />

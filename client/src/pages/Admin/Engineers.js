@@ -135,11 +135,11 @@ const Engineers = () => {
     <div className="main-content">
       <div className="header-actions">
         <div>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 800, fontFamily: 'var(--font-title)' }}>Engineers Management</h1>
-          <p style={{ color: 'var(--text-muted)' }}>Create and manage engineer accounts and credentials</p>
+          <h1 className="page-title">Engineers</h1>
+          <p className="page-subtitle">Manage engineer accounts and credentials</p>
         </div>
-        <button onClick={handleOpenCreateModal} className="btn btn-primary">
-          <UserPlus size={18} /> Add Engineer
+        <button onClick={handleOpenCreateModal} className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
+          <UserPlus size={16} /> Add Engineer
         </button>
       </div>
 
@@ -162,11 +162,9 @@ const Engineers = () => {
           <thead>
             <tr>
               <th>Name</th>
-              <th>Engineer ID</th>
+              <th>ID</th>
               <th>Mobile</th>
-              <th>Email</th>
               <th>Status</th>
-              <th>Created At</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
@@ -175,35 +173,33 @@ const Engineers = () => {
               <tr key={eng.id}>
                 <td style={{ fontWeight: 600 }}>{eng.name}</td>
                 <td>
-                  <span style={{ fontFamily: 'monospace', background: 'rgba(255,255,255,0.05)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                  <span style={{ fontFamily: 'monospace', background: 'rgba(255,255,255,0.05)', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.82rem' }}>
                     {eng.engineer_id}
                   </span>
                 </td>
-                <td>{eng.mobile || 'N/A'}</td>
-                <td>{eng.email || 'N/A'}</td>
+                <td style={{ fontSize: '0.85rem' }}>{eng.mobile || 'N/A'}</td>
                 <td>
                   <span className={`status-badge ${eng.is_active ? 'status-active' : 'status-inactive'}`}>
                     {eng.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </td>
-                <td>{new Date(eng.created_at).toLocaleDateString()}</td>
                 <td style={{ textAlign: 'right' }}>
-                  <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
                     <button
                       onClick={() => handleOpenEditModal(eng)}
                       className="btn btn-secondary"
-                      style={{ padding: '0.4rem', fontSize: '0.85rem' }}
+                      style={{ padding: '0.35rem', fontSize: '0.8rem' }}
                       title="Edit Engineer"
                     >
-                      <Edit2 size={14} />
+                      <Edit2 size={13} />
                     </button>
                     <button
                       onClick={() => handleDelete(eng.id)}
                       className="btn btn-danger"
-                      style={{ padding: '0.4rem', fontSize: '0.85rem' }}
+                      style={{ padding: '0.35rem', fontSize: '0.8rem' }}
                       title="Delete Engineer"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </td>
@@ -211,7 +207,7 @@ const Engineers = () => {
             ))}
             {engineers.length === 0 && (
               <tr>
-                <td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
+                <td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
                   No engineers registered. Click 'Add Engineer' to onboard.
                 </td>
               </tr>
@@ -311,11 +307,11 @@ const Engineers = () => {
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '2rem' }}>
-                <button type="button" onClick={() => setIsModalOpen(false)} className="btn btn-secondary">
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn btn-secondary" style={{ flex: '1', minWidth: '100px' }}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-primary" style={{ flex: '2', minWidth: '140px' }}>
                   {editMode ? 'Save Changes' : 'Register Engineer'}
                 </button>
               </div>

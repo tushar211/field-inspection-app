@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import axios from 'axios';
-import { ArrowLeft, FileDown, Calendar, HardHat, User, ShieldCheck, MapPin, AlertCircle } from 'lucide-react';
+import { ArrowLeft, FileDown, Calendar, HardHat, ShieldCheck, AlertCircle, Sparkles } from 'lucide-react';
 
 const InspectionDetail = () => {
   const { id } = useParams();
@@ -10,7 +10,7 @@ const InspectionDetail = () => {
   const [inspection, setInspection] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [downloading, setDownloading] = useState(false);
+  const [exportingType, setExportingType] = useState(null); // 'pdf' or 'pptx'
 
   useEffect(() => {
     const fetchInspection = async () => {
@@ -20,7 +20,7 @@ const InspectionDetail = () => {
           setInspection(res.data);
         }
       } catch (err) {
-        setError(err.message || 'Failed to retrieve inspection report details.');
+        setError(err.message || 'Failed to retrieve site report details.');
       } finally {
         setLoading(false);
       }
@@ -29,21 +29,36 @@ const InspectionDetail = () => {
     fetchInspection();
   }, [id]);
 
-  // Construct absolute image URL based on environment
   const getImageUrl = (filePath) => {
     if (!filePath) return '';
-    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
-      return filePath;
+    const origin = process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000';
+    return `${origin}${filePath}`;
+  };
+
+  const getSiteName = () => {
+    if (!inspection) return 'Site Report';
+    try {
+      const data = typeof inspection.form_data === 'string' ? JSON.parse(inspection.form_data) : inspection.form_data;
+      return data.siteName || `Site #${inspection.id}`;
+    } catch (e) {
+      return `Site #${inspection.id}`;
     }
-    if (window.location.port === '3000') {
-      return `http://${window.location.hostname}:5001${filePath}`;
+  };
+
+  const getSlides = () => {
+    if (!inspection) return [];
+    try {
+      const data = typeof inspection.form_data === 'string' ? JSON.parse(inspection.form_data) : inspection.form_data;
+      return data.slides || [];
+    } catch (e) {
+      return [];
     }
-    return filePath;
   };
 
   const handleDownloadPdf = async () => {
-    setDownloading(true);
+    setExportingType('pdf');
     setError('');
+    const siteName = getSiteName();
     try {
       const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
       const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pdf`, {
@@ -55,7 +70,7 @@ const InspectionDetail = () => {
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = downloadUrl;
-      link.setAttribute('download', `FIMS_Inspection_Report_${id}.pdf`);
+      link.setAttribute('download', `${siteName.replace(/\s+/g, '_')}_Report.pdf`);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -64,12 +79,40 @@ const InspectionDetail = () => {
       console.error(err);
       setError('Failed to download PDF report. Ensure backend is running.');
     } finally {
-      setDownloading(false);
+      setExportingType(null);
+    }
+  };
+
+  const handleDownloadPptx = async () => {
+    setExportingType('pptx');
+    setError('');
+    const siteName = getSiteName();
+    try {
+      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pptx`, {
+        withCredentials: true,
+        responseType: 'blob'
+      });
+      
+      const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.setAttribute('download', `${siteName.replace(/\s+/g, '_')}_Slides.pptx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+    } catch (err) {
+      console.error(err);
+      setError('Failed to download PowerPoint slides. Ensure backend is running.');
+    } finally {
+      setExportingType(null);
     }
   };
 
   if (loading) {
-    return <div className="loading-container">Loading inspection report details...</div>;
+    return <div className="loading-container">Loading site report details...</div>;
   }
 
   if (error && !inspection) {
@@ -86,20 +129,25 @@ const InspectionDetail = () => {
     );
   }
 
-  const slides = inspection.template_slides || [];
-  const formData = inspection.form_data || {};
-  const images = inspection.images || [];
+  const slides = getSlides();
+  const siteName = getSiteName();
 
   return (
     <div className="main-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <button onClick={() => navigate(-1)} className="btn btn-secondary" style={{ display: 'flex', gap: '0.25rem' }}>
           <ArrowLeft size={16} /> Back
         </button>
+        
         {inspection.status === 'submitted' && (
-          <button onClick={handleDownloadPdf} className="btn btn-primary" style={{ display: 'flex', gap: '0.25rem' }} disabled={downloading}>
-            <FileDown size={16} /> {downloading ? 'Downloading...' : 'Download PDF Report'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button onClick={handleDownloadPdf} className="btn btn-secondary" style={{ display: 'flex', gap: '0.25rem', fontSize: '0.85rem' }} disabled={exportingType !== null}>
+              <FileDown size={15} /> {exportingType === 'pdf' ? 'Downloading...' : 'PDF'}
+            </button>
+            <button onClick={handleDownloadPptx} className="btn btn-primary" style={{ display: 'flex', gap: '0.25rem', fontSize: '0.85rem' }} disabled={exportingType !== null}>
+              <Sparkles size={15} /> {exportingType === 'pptx' ? 'Downloading...' : 'PPTX'}
+            </button>
+          </div>
         )}
       </div>
 
@@ -111,28 +159,22 @@ const InspectionDetail = () => {
       )}
 
       {/* Report Header Metadata Card */}
-      <div className="glass-card" style={{ marginBottom: '2.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
+      <div className="glass-card" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.8rem', fontFamily: 'var(--font-title)' }}>Inspection Report #{inspection.id}</h2>
-            <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>Template: <strong>{inspection.template_name}</strong></span>
+            <h2 style={{ fontSize: '1.4rem', fontFamily: 'var(--font-title)' }}>{siteName}</h2>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Report ID: <strong>#{inspection.id}</strong></span>
           </div>
-          <span className={`status-badge status-${inspection.status}`} style={{ padding: '0.4rem 1rem', fontSize: '0.9rem' }}>
-            {inspection.status}
+          <span className={`status-badge status-${inspection.status}`} style={{ padding: '0.35rem 0.8rem', fontSize: '0.82rem' }}>
+            {inspection.status.toUpperCase()}
           </span>
         </div>
 
         <div className="detail-header-grid">
           <div className="detail-block">
             <h4><HardHat size={14} style={{ marginRight: '0.2rem', verticalAlign: 'middle' }} /> Field Engineer</h4>
-            <p>{inspection.engineer_name}</p>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ID: {inspection.engineer_custom_id}</span>
-          </div>
-
-          <div className="detail-block">
-            <h4><User size={14} style={{ marginRight: '0.2rem', verticalAlign: 'middle' }} /> Client Assigned</h4>
-            <p>{inspection.client_name || 'N/A'}</p>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Mobile: {inspection.client_mobile || 'N/A'}</span>
+            <p>{inspection.engineer_name || 'N/A'}</p>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ID: {inspection.engineer_custom_id || 'N/A'}</span>
           </div>
 
           <div className="detail-block">
@@ -145,118 +187,97 @@ const InspectionDetail = () => {
         </div>
       </div>
 
-      {/* Slide Steps Responses */}
+      {/* Slides Read-Only Review */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        <h3 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', color: 'var(--text-muted)' }}>Form Step-by-Step Responses</h3>
+        <h3 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', color: 'var(--text-muted)' }}>Site Slides Review</h3>
         
-        {slides.map((slide, slideIdx) => {
-          const slideId = `slide_${slideIdx}`;
-          const slideAnswers = formData[slideId] || {};
-          const slideFields = slide.fields || [];
+        {slides.map((slide, slideIdx) => (
+          <div key={slide.id || slideIdx} className="glass-card" style={{ padding: '2rem' }}>
+            <h4 style={{ fontSize: '1.25rem', color: 'var(--color-primary)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
+              <ShieldCheck size={20} /> Slide {slideIdx + 1}: {slide.title || 'Slide Title'}
+              <span style={{ marginLeft: 'auto', fontSize: '0.75rem', padding: '0.1rem 0.5rem', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                {slide.layout.replace(/_/g, ' ')}
+              </span>
+            </h4>
 
-          // Filters images for this slide
-          const slideImages = images.filter(img => img.slide_index === slideIdx);
-          const beforeImages = slideImages.filter(img => img.type === 'before');
-          const afterImages = slideImages.filter(img => img.type === 'after');
-          const regularImages = slideImages.filter(img => img.type === 'regular');
-
-          const hasFormData = slideFields.some(f => f.type !== 'before_after');
-
-          return (
-            <div key={slideIdx} className="glass-card" style={{ padding: '1.5rem' }}>
-              <h4 style={{ fontSize: '1.2rem', color: 'var(--color-primary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <ShieldCheck size={20} /> Step {slideIdx + 1}: {slide.title}
-              </h4>
-
-              {/* Text Fields Grid */}
-              {hasFormData && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
-                  {slideFields.map((field) => {
-                    if (field.type === 'before_after') return null;
-                    const answer = slideAnswers[field.id] !== undefined ? slideAnswers[field.id] : 'N/A';
-                    return (
-                      <div key={field.id} style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', padding: '1rem', borderRadius: 'var(--radius-sm)' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>{field.label}</span>
-                        <p style={{ fontSize: '1.05rem', fontWeight: 600, marginTop: '0.2rem' }}>{answer}</p>
-                      </div>
-                    );
-                  })}
+            {/* Layout 1: Only Title */}
+            {slide.layout === 'only_title' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', padding: '1.5rem', borderRadius: 'var(--radius-sm)', width: '80%', margin: '0 auto', textAlign: 'center' }}>
+                <h3 style={{ fontSize: '1.8rem', color: 'var(--color-secondary)' }}>{slide.title || 'Presentation'}</h3>
+                <div>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Name Of Building</span>
+                  <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>{slide.building_name || 'N/A'}</p>
                 </div>
-              )}
-
-              {/* Before/After side-by-side view */}
-              {Math.max(beforeImages.length, afterImages.length) > 0 && (
-                <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>
-                  <h5 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '1rem' }}>Before / After Comparison</h5>
-                  {Array.from({ length: Math.max(beforeImages.length, afterImages.length) }).map((_, idx) => {
-                    const beforeImg = beforeImages[idx];
-                    const afterImg = afterImages[idx];
-                    return (
-                      <div key={idx} className="before-after-grid" style={{ marginBottom: '1rem' }}>
-                        {/* Before Side */}
-                        <div className="image-preview-container">
-                          <span className="image-badge" style={{ background: 'var(--color-danger)' }}>Before</span>
-                          {beforeImg ? (
-                            <>
-                              <img src={getImageUrl(beforeImg.file_path)} alt="Before" className="image-preview" />
-                              <div className="gps-metadata">
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}><MapPin size={10} /> {beforeImg.gps_lat}, {beforeImg.gps_lng}</span>
-                                <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{beforeImg.address || 'Address unresolved'}</span>
-                                <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>Captured: {new Date(beforeImg.captured_at).toLocaleString()}</span>
-                              </div>
-                            </>
-                          ) : (
-                            <div style={{ display: 'flex', height: '200px', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', background: '#181f2f' }}>
-                              No before image uploaded
-                            </div>
-                          )}
-                        </div>
-
-                        {/* After Side */}
-                        <div className="image-preview-container">
-                          <span className="image-badge" style={{ background: 'var(--color-success)' }}>After</span>
-                          {afterImg ? (
-                            <>
-                              <img src={getImageUrl(afterImg.file_path)} alt="After" className="image-preview" />
-                              <div className="gps-metadata">
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}><MapPin size={10} /> {afterImg.gps_lat}, {afterImg.gps_lng}</span>
-                                <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{afterImg.address || 'Address unresolved'}</span>
-                                <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>Captured: {new Date(afterImg.captured_at).toLocaleString()}</span>
-                              </div>
-                            </>
-                          ) : (
-                            <div style={{ display: 'flex', height: '200px', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', background: '#181f2f' }}>
-                              No after image uploaded
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Name Of Work</span>
+                  <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>{slide.work_name || 'N/A'}</p>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Regular photos view */}
-              {regularImages.length > 0 && (
-                <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>
-                  <h5 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '1rem' }}>Uploaded Photos</h5>
-                  <div className="before-after-grid">
-                    {regularImages.map((img, idx) => (
-                      <div key={idx} className="image-preview-container">
-                        <img src={getImageUrl(img.file_path)} alt="Inspection regular capture" className="image-preview" />
-                        <div className="gps-metadata">
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}><MapPin size={10} /> {img.gps_lat}, {img.gps_lng}</span>
-                          <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{img.address || 'Address unresolved'}</span>
-                          <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>Captured: {new Date(img.captured_at).toLocaleString()}</span>
-                        </div>
-                      </div>
-                    ))}
+            {/* Layout 2: Title + 1 Image */}
+            {slide.layout === 'title_one_image' && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+                {slide.image_1 ? (
+                  <div className="image-preview-container" style={{ width: '100%', maxWidth: '340px' }}>
+                    <img src={getImageUrl(slide.image_1)} alt={slide.title} className="image-preview" style={{ maxHeight: '280px', objectFit: 'contain' }} />
                   </div>
+                ) : (
+                  <div style={{ padding: '2rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No photo uploaded.</div>
+                )}
+              </div>
+            )}
+
+            {/* Layout 3: Title + 2 Images */}
+            {slide.layout === 'title_two_images' && (
+              <div className="two-image-grid">
+                <div className="image-preview-container">
+                  {slide.image_1 ? (
+                    <img src={getImageUrl(slide.image_1)} alt="Left Side" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No left photo.</div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
+                <div className="image-preview-container">
+                  {slide.image_2 ? (
+                    <img src={getImageUrl(slide.image_2)} alt="Right Side" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No right photo.</div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Layout 4: Before / After */}
+            {slide.layout === 'title_before_after' && (
+              <div className="two-image-grid">
+                <div className="image-preview-container" style={{ position: 'relative' }}>
+                  <span className="image-badge" style={{ background: 'var(--color-danger)' }}>Before</span>
+                  {slide.image_1 ? (
+                    <img src={getImageUrl(slide.image_1)} alt="Before" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No before photo.</div>
+                  )}
+                </div>
+                <div className="image-preview-container" style={{ position: 'relative' }}>
+                  <span className="image-badge" style={{ background: 'var(--color-success)' }}>After</span>
+                  {slide.image_2 ? (
+                    <img src={getImageUrl(slide.image_2)} alt="After" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No after photo.</div>
+                  )}
+                </div>
+              </div>
+            )}
+
+          </div>
+        ))}
+
+        {slides.length === 0 && (
+          <div style={{ padding: '3rem', textAlign: 'center', background: 'rgba(255,255,255,0.01)', border: '1px dashed var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
+            <p style={{ color: 'var(--text-muted)' }}>No slides have been created for this site report.</p>
+          </div>
+        )}
       </div>
     </div>
   );

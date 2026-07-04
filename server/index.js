@@ -118,11 +118,17 @@ const seedSuperAdmin = async () => {
       const hashedPassword = await bcrypt.hash(defaultPassword, saltRounds);
       
       await db.query(
-        `INSERT INTO users (name, email, password_hash, role, is_active)
-         VALUES ($1, $2, $3, $4, $5)`,
-        ['Super Admin', adminEmail, hashedPassword, 'admin', true]
+        `INSERT INTO users (name, email, password_hash, role, mobile, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        ['Super Admin', adminEmail, hashedPassword, 'admin', '9999999999', true]
       );
-      console.log(`[SEED SUCCESS] Admin user created.\nEmail: ${adminEmail}\nPassword: ${defaultPassword}`);
+      console.log(`[SEED SUCCESS] Admin user created.\nEmail: ${adminEmail}\nPassword: ${defaultPassword}\nMobile: 9999999999`);
+    } else {
+      const admin = checkAdmin.rows[0];
+      if (!admin.mobile) {
+        console.log('Updating existing Super Admin with default mobile number for OTP...');
+        await db.query("UPDATE users SET mobile = '9999999999' WHERE id = $1", [admin.id]);
+      }
     }
   } catch (error) {
     console.error('Error seeding Super Admin:', error);

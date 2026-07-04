@@ -23,5 +23,6 @@ router.delete('/templates/:id', adminController.deleteTemplate);
 router.get('/inspections', adminController.getInspections);
 router.get('/inspections/:id', adminController.getInspectionById);
 router.get('/inspections/:id/pdf', adminController.downloadInspectionPdf);
+router.get('/inspections/:id/pptx', adminController.downloadInspectionPptx);
 
 module.exports = router;

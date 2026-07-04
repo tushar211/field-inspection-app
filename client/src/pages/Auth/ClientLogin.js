@@ -37,10 +37,11 @@ const ClientLogin = () => {
       const res = await sendOtp(mobile);
       if (res.success) {
         setOtpSent(true);
-        setSuccess('Mock OTP sent! Please check the backend server console log.');
+        const mockOtpText = res.data && res.data.otp ? ` (Mock OTP: ${res.data.otp})` : ' (check server console log)';
+        setSuccess(`OTP sent successfully!${mockOtpText}`);
       }
     } catch (err) {
-      setError(err.message || 'Failed to send OTP. Make sure mobile number is valid.');
+      setError(err.message || 'Failed to send OTP. Make sure mobile number is valid and registered.');
     } finally {
       setLoading(false);
     }
@@ -55,7 +56,12 @@ const ClientLogin = () => {
     try {
       const res = await verifyOtp(mobile, otp);
       if (res.success) {
-        navigate('/dashboard');
+        // Redirection will happen automatically via useEffect based on user.role
+        if (res.data.role === 'admin') {
+          navigate('/admin/dashboard', { replace: true });
+        } else {
+          navigate('/engineer/dashboard', { replace: true });
+        }
       }
     } catch (err) {
       setError(err.message || 'Invalid or expired OTP.');
@@ -78,8 +84,8 @@ const ClientLogin = () => {
           <div style={{ display: 'inline-flex', padding: '12px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '12px', marginBottom: '1rem', color: 'var(--color-secondary)' }}>
             <Smartphone size={32} />
           </div>
-          <h2 className="auth-title">Client Login</h2>
-          <p className="auth-subtitle">Verify your identity using your registered mobile number</p>
+          <h2 className="auth-title">FIMS Portal Login</h2>
+          <p className="auth-subtitle">Log in using your registered mobile number</p>
         </div>
 
         {error && (
