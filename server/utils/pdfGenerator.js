@@ -331,9 +331,27 @@ function buildHtmlReport(inspection, siteName, slides) {
   `;
 }
 
-// Render image tag helper using Puppeteer file:// absolute system references
+// Render image tag helper as inline base64 URI
 function renderLocalImage(filePath) {
-  const fullPath = path.join(__dirname, '..', filePath);
-  const fileUrl = `file://${fullPath.replace(/\\/g, '/')}`;
-  return `<img src="${fileUrl}" alt="Site Image" />`;
+  try {
+    const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+    const fullPath = path.join(__dirname, '..', cleanPath);
+    if (fs.existsSync(fullPath)) {
+      const ext = path.extname(fullPath).toLowerCase();
+      let mimeType = 'image/jpeg';
+      if (ext === '.png') mimeType = 'image/png';
+      else if (ext === '.gif') mimeType = 'image/gif';
+      else if (ext === '.webp') mimeType = 'image/webp';
+      else if (ext === '.svg') mimeType = 'image/svg+xml';
+
+      const fileBuffer = fs.readFileSync(fullPath);
+      const base64Image = fileBuffer.toString('base64');
+      return `<img src="data:${mimeType};base64,${base64Image}" alt="Site Image" />`;
+    } else {
+      console.warn(`[PDF GEN WARNING] Image not found at path: ${fullPath}`);
+    }
+  } catch (err) {
+    console.error("Error reading image for PDF:", err);
+  }
+  return '<div class="placeholder-img">No Image Uploaded</div>';
 }

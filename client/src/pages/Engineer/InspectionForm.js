@@ -26,6 +26,13 @@ const InspectionForm = () => {
   const [editingSlideIndex, setEditingSlideIndex] = useState(null); // null means list view, integer means editor view
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [uploadingField, setUploadingField] = useState(null); // 'image_1' or 'image_2'
+
+  // Preview modal state
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewSlideIdx, setPreviewSlideIdx] = useState(0);
+  const [previewStyle, setPreviewStyle] = useState('pdf'); // 'pdf' or 'pptx'
+  const [scale, setScale] = useState(1);
+  const containerRef = useRef(null);
   
   // Temp slide states for editor form
   const [editTitle, setEditTitle] = useState('');
@@ -41,6 +48,27 @@ const InspectionForm = () => {
     fetchSiteData();
     // eslint-disable-next-line
   }, [id]);
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    
+    const handleResize = () => {
+      if (containerRef.current) {
+        const containerWidth = containerRef.current.offsetWidth;
+        const newScale = Math.min(1, containerWidth / 800);
+        setScale(newScale);
+      }
+    };
+
+    // Run slightly delayed to ensure DOM has rendered
+    const timer = setTimeout(handleResize, 100);
+    
+    window.addEventListener('resize', handleResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isPreviewOpen, slides]);
 
   const fetchSiteData = async () => {
     try {
@@ -535,6 +563,15 @@ const InspectionForm = () => {
         </button>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button 
+            onClick={() => { setPreviewSlideIdx(0); setIsPreviewOpen(true); }}
+            className="btn btn-secondary" 
+            style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
+            disabled={slides.length === 0}
+          >
+            <Play size={14} /> Preview Report
+          </button>
+
           {status === 'submitted' && (
             <>
               <button onClick={handleExportPdf} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem' }}>
@@ -755,6 +792,377 @@ const InspectionForm = () => {
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2rem' }}>
               <button onClick={() => setIsAddModalOpen(false)} className="btn btn-secondary">
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- PREVIEW MODAL --- */}
+      {isPreviewOpen && slides.length > 0 && (
+        <div className="modal-backdrop" onClick={() => setIsPreviewOpen(false)}>
+          <div className="glass-card modal-content" style={{ maxWidth: '900px', width: '95%', padding: '1.25rem' }} onClick={(e) => e.stopPropagation()}>
+            
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <h3 style={{ fontSize: '1.3rem', fontWeight: 700 }}>Site Presentation Preview</h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Preview the report layout before downloading</p>
+              </div>
+              
+              {/* Style selector toggles */}
+              <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(255,255,255,0.03)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                <button 
+                  onClick={() => setPreviewStyle('pdf')}
+                  className="btn"
+                  style={{
+                    padding: '0.25rem 0.75rem',
+                    fontSize: '0.75rem',
+                    background: previewStyle === 'pdf' ? 'var(--color-primary)' : 'transparent',
+                    color: previewStyle === 'pdf' ? '#fff' : 'var(--text-muted)',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    transition: 'var(--transition)'
+                  }}
+                >
+                  PDF Style (Light)
+                </button>
+                <button 
+                  onClick={() => setPreviewStyle('pptx')}
+                  className="btn"
+                  style={{
+                    padding: '0.25rem 0.75rem',
+                    fontSize: '0.75rem',
+                    background: previewStyle === 'pptx' ? 'var(--color-primary)' : 'transparent',
+                    color: previewStyle === 'pptx' ? '#fff' : 'var(--text-muted)',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    transition: 'var(--transition)'
+                  }}
+                >
+                  PPTX Style (Dark)
+                </button>
+              </div>
+            </div>
+
+            {/* Slide Viewer Frame */}
+            <div 
+              ref={containerRef}
+              style={{ 
+                width: '100%', 
+                display: 'flex', 
+                justifyContent: 'center', 
+                alignItems: 'flex-start', 
+                overflow: 'hidden', 
+                height: `${450 * scale}px`,
+                margin: '0.5rem 0 1.5rem 0',
+                transition: 'height 0.2s ease'
+              }}
+            >
+              {/* Actual Slide (Fixed internally at 800x450 and scaled) */}
+              <div style={{
+                width: '800px',
+                height: '450px',
+                transform: `scale(${scale})`,
+                transformOrigin: 'top center',
+                flexShrink: 0,
+                borderRadius: '12px',
+                padding: '2rem',
+                boxSizing: 'border-box',
+                transition: 'all 0.3s ease',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-start',
+                position: 'relative',
+                overflow: 'hidden',
+                // Conditional styling based on previewStyle
+                background: previewStyle === 'pdf' ? '#ffffff' : '#0B0F19',
+                color: previewStyle === 'pdf' ? '#0f172a' : '#f3f4f6',
+                border: previewStyle === 'pdf' ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.05)',
+                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)'
+              }}>
+                {/* Header or border inside PDF style */}
+                {previewStyle === 'pdf' && (
+                  <div style={{
+                    fontSize: '9px',
+                    color: '#94a3b8',
+                    borderBottom: '1px solid #e2e8f0',
+                    paddingBottom: '5px',
+                    marginBottom: '15px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    fontFamily: 'sans-serif'
+                  }}>
+                    <span>Field Inspection Report - Site: {siteName}</span>
+                    <span>Report #{id}</span>
+                  </div>
+                )}
+
+                {/* Inner layout rendering */}
+                {(() => {
+                  const currentSlide = slides[previewSlideIdx];
+                  if (!currentSlide) return null;
+
+                  if (currentSlide.layout === 'only_title') {
+                    return (
+                      <div style={{
+                        margin: 'auto',
+                        width: '85%',
+                        border: '2px solid #3b82f6',
+                        borderRadius: '16px',
+                        padding: '2rem 1.5rem',
+                        boxSizing: 'border-box',
+                        textAlign: 'center',
+                        background: previewStyle === 'pdf' ? '#f8fafc' : '#111827'
+                      }}>
+                        <h1 style={{
+                          fontSize: '2rem',
+                          fontWeight: 800,
+                          margin: '0 0 1.25rem 0',
+                          color: previewStyle === 'pdf' ? '#1e40af' : '#3B82F6'
+                        }}>
+                          {currentSlide.title || 'Presentation'}
+                        </h1>
+                        <div style={{
+                          borderTop: previewStyle === 'pdf' ? '1px dashed #cbd5e1' : '1px dashed rgba(255,255,255,0.15)',
+                          paddingTop: '0.75rem',
+                          textAlign: 'left',
+                          width: '90%',
+                          margin: '0 auto'
+                        }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            Name Of Building:
+                          </div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 700, color: previewStyle === 'pdf' ? '#0f172a' : '#f3f4f6', marginTop: '0.1rem' }}>
+                            {currentSlide.building_name || 'N/A'}
+                          </div>
+                        </div>
+                        <div style={{
+                          borderTop: previewStyle === 'pdf' ? '1px dashed #cbd5e1' : '1px dashed rgba(255,255,255,0.15)',
+                          paddingTop: '0.75rem',
+                          textAlign: 'left',
+                          width: '90%',
+                          margin: '0.75rem auto 0 auto'
+                        }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            Name Of Work:
+                          </div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 700, color: previewStyle === 'pdf' ? '#0f172a' : '#f3f4f6', marginTop: '0.1rem' }}>
+                            {currentSlide.work_name || 'N/A'}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // Non-cover layouts
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', justifyContent: 'flex-start' }}>
+                      <h2 style={{
+                        fontSize: '1.3rem',
+                        fontWeight: 700,
+                        margin: '0 0 0.75rem 0',
+                        color: previewStyle === 'pdf' ? '#1e3a8a' : '#f3f4f6',
+                        borderBottom: previewStyle === 'pdf' ? '2px solid #e2e8f0' : '2px solid rgba(255,255,255,0.08)',
+                        paddingBottom: '6px'
+                      }}>
+                        Step {previewSlideIdx + 1}: {currentSlide.title || 'Site Details'}
+                      </h2>
+
+                      {/* Layout: title_one_image */}
+                      {currentSlide.layout === 'title_one_image' && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          width: '100%',
+                          flex: 1,
+                          overflow: 'hidden',
+                          border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                          borderRadius: '8px',
+                          background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                          padding: '0.5rem',
+                          minHeight: 0
+                        }}>
+                          {currentSlide.image_1 ? (
+                            <img 
+                              src={getImageUrl(currentSlide.image_1)} 
+                              alt="Site Preview" 
+                              style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} 
+                            />
+                          ) : (
+                            <div style={{ color: '#94a3b8', fontSize: '0.9rem', fontStyle: 'italic' }}>No Image Uploaded</div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Layout: title_two_images */}
+                      {currentSlide.layout === 'title_two_images' && (
+                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0 }}>
+                          <div style={{
+                            width: '50%',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            padding: '0.5rem'
+                          }}>
+                            {currentSlide.image_1 ? (
+                              <img src={getImageUrl(currentSlide.image_1)} alt="Left" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>No Image (Left)</div>
+                            )}
+                          </div>
+                          <div style={{
+                            width: '50%',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            padding: '0.5rem'
+                          }}>
+                            {currentSlide.image_2 ? (
+                              <img src={getImageUrl(currentSlide.image_2)} alt="Right" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>No Image (Right)</div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Layout: title_before_after */}
+                      {currentSlide.layout === 'title_before_after' && (
+                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0 }}>
+                          <div style={{
+                            width: '50%',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            position: 'relative',
+                            padding: '0.5rem'
+                          }}>
+                            <span style={{
+                              position: 'absolute',
+                              top: '10px',
+                              left: '10px',
+                              background: '#ef4444',
+                              color: 'white',
+                              fontSize: '0.65rem',
+                              fontWeight: 'bold',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                              zIndex: 2
+                            }}>BEFORE</span>
+                            {currentSlide.image_1 ? (
+                              <img src={getImageUrl(currentSlide.image_1)} alt="Before" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>No BEFORE Image</div>
+                            )}
+                          </div>
+                          <div style={{
+                            width: '50%',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            position: 'relative',
+                            padding: '0.5rem'
+                          }}>
+                            <span style={{
+                              position: 'absolute',
+                              top: '10px',
+                              left: '10px',
+                              background: '#10b981',
+                              color: 'white',
+                              fontSize: '0.65rem',
+                              fontWeight: 'bold',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                              zIndex: 2
+                            }}>AFTER</span>
+                            {currentSlide.image_2 ? (
+                              <img src={getImageUrl(currentSlide.image_2)} alt="After" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>No AFTER Image</div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Footer Template in PDF style */}
+                {previewStyle === 'pdf' && (
+                  <div style={{
+                    fontSize: '9px',
+                    color: '#94a3b8',
+                    borderTop: '1px solid #e2e8f0',
+                    paddingTop: '5px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    position: 'absolute',
+                    bottom: '15px',
+                    left: '2rem',
+                    right: '2rem',
+                    width: 'calc(100% - 4rem)',
+                    fontFamily: 'sans-serif'
+                  }}>
+                    <span>Generated by FIMS Engine</span>
+                    <span>Page {previewSlideIdx + 1} of {slides.length}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Pagination Controls */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+              <button 
+                onClick={() => setPreviewSlideIdx(prev => Math.max(0, prev - 1))}
+                className="btn btn-secondary"
+                disabled={previewSlideIdx === 0}
+                style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', flex: 1, maxWidth: '120px' }}
+              >
+                &larr; Prev
+              </button>
+              
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', flexShrink: 0 }}>
+                Slide <strong>{previewSlideIdx + 1}</strong> of <strong>{slides.length}</strong>
+              </span>
+
+              <button 
+                onClick={() => setPreviewSlideIdx(prev => Math.min(slides.length - 1, prev + 1))}
+                className="btn btn-secondary"
+                disabled={previewSlideIdx === slides.length - 1}
+                style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', flex: 1, maxWidth: '120px' }}
+              >
+                Next &rarr;
+              </button>
+            </div>
+
+            {/* Modal Actions */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem' }}>
+              <button onClick={() => setIsPreviewOpen(false)} className="btn btn-primary">
+                Close Preview
               </button>
             </div>
           </div>
