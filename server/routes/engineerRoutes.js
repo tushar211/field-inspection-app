@@ -6,7 +6,7 @@ const upload = require('../middleware/uploadMiddleware');
 
 // Lock down all routes to Engineers
 router.use(authenticate);
-router.use(authorize(['engineer']));
+router.use(authorize(['engineer', 'main_engineer']));
 
 // Template lookup
 router.get('/templates', engineerController.getActiveTemplates);

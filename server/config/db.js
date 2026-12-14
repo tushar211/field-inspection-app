@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const bcrypt = require('bcrypt');
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -16,17 +17,28 @@ const inMemoryDb = {
   inspections: [],
   images: [],
   otp_logs: [],
+  slide_comments: [],
   userIdCounter: 1,
   templateIdCounter: 1,
   inspectionIdCounter: 1,
   imageIdCounter: 1,
-  otpIdCounter: 1
+  otpIdCounter: 1,
+  slideCommentIdCounter: 1
 };
 
 let useMock = true;
+const isLocalDb = /@(localhost|127\.0\.0\.1)(:|\/|$)/.test(connectionString);
+const useSsl =
+  process.env.DB_SSL === 'true' ||
+  connectionString.includes('sslmode=require') ||
+  (process.env.NODE_ENV === 'production' &&
+    !isLocalDb &&
+    process.env.DB_SSL !== 'false' &&
+    !connectionString.includes('sslmode=disable'));
+
 const pool = new Pool({
   connectionString,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+  ssl: useSsl ? { rejectUnauthorized: false } : false
 });
 
 // Perform a test connection check
@@ -36,8 +48,12 @@ const connectionCheckPromise = pool.query('SELECT NOW()')
     useMock = false; // Disable mock if connection succeeds
   })
   .catch((err) => {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_DB !== 'true') {
+      console.error('[DATABASE FATAL] PostgreSQL connection failed in production:', err.message);
+      process.exit(1);
+    }
     console.warn('\n======================================================================');
-    console.warn('[DATABASE WARNING] PostgreSQL connection failed (ECONNREFUSED).');
+    console.warn(`[DATABASE WARNING] PostgreSQL connection failed (${err.message}).`);
     console.warn('[DATABASE WARNING] Falling back to IN-MEMORY DATABASE for local testing.');
     console.warn('======================================================================\n');
     useMock = true; // Stay in mock fallback
@@ -420,6 +436,59 @@ const emulateQuery = async (text, params = []) => {
       const [inspection_id] = params;
       const rows = inMemoryDb.images.filter(img => img.inspection_id === parseInt(inspection_id));
       return { rows };
+    }
+
+    // 25. Fetch slide comments
+    if (sql.includes('FROM slide_comments')) {
+      const [inspection_id] = params;
+      const rows = inMemoryDb.slide_comments.filter(c => c.inspection_id === parseInt(inspection_id));
+      
+      // Join users
+      const joined = rows.map(c => {
+        const user = inMemoryDb.users.find(u => u.id === parseInt(c.user_id));
+        return {
+          id: c.id,
+          inspection_id: c.inspection_id,
+          slide_index: c.slide_index,
+          user_id: c.user_id,
+          comment: c.comment,
+          parent_id: c.parent_id,
+          created_at: c.created_at,
+          user_name: user ? user.name : 'Unknown User',
+          user_role: user ? user.role : 'engineer'
+        };
+      });
+      joined.sort((a, b) => a.id - b.id);
+      return { rows: joined };
+    }
+
+    // 26. Insert slide comment
+    if (sql.includes('INSERT INTO slide_comments')) {
+      const [inspection_id, slide_index, user_id, comment, parent_id] = params;
+      const newComment = {
+        id: inMemoryDb.slideCommentIdCounter++,
+        inspection_id: parseInt(inspection_id),
+        slide_index: parseInt(slide_index),
+        user_id: parseInt(user_id),
+        comment,
+        parent_id: parent_id ? parseInt(parent_id) : null,
+        created_at: new Date()
+      };
+      inMemoryDb.slide_comments.push(newComment);
+      
+      const user = inMemoryDb.users.find(u => u.id === parseInt(user_id));
+      const returning = {
+        id: newComment.id,
+        inspection_id: newComment.inspection_id,
+        slide_index: newComment.slide_index,
+        user_id: newComment.user_id,
+        comment: newComment.comment,
+        parent_id: newComment.parent_id,
+        created_at: newComment.created_at,
+        user_name: user ? user.name : 'Unknown User',
+        user_role: user ? user.role : 'engineer'
+      };
+      return { rows: [returning] };
     }
 
     console.warn(`[SQL EMULATOR] Warning: Unhandled SQL statement:\n  "${sql}"`);

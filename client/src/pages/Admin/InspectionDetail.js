@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiUrl, getAssetUrl } from '../../services/api';
 import axios from 'axios';
 import { ArrowLeft, FileDown, Calendar, HardHat, ShieldCheck, AlertCircle, Sparkles } from 'lucide-react';
+import SlideComments from '../../components/SlideComments';
 
 const InspectionDetail = () => {
   const { id } = useParams();
@@ -29,11 +30,7 @@ const InspectionDetail = () => {
     fetchInspection();
   }, [id]);
 
-  const getImageUrl = (filePath) => {
-    if (!filePath) return '';
-    const origin = process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000';
-    return `${origin}${filePath}`;
-  };
+  const getImageUrl = (filePath) => getAssetUrl(filePath);
 
   const getSiteName = () => {
     if (!inspection) return 'Site Report';
@@ -60,7 +57,7 @@ const InspectionDetail = () => {
     setError('');
     const siteName = getSiteName();
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pdf`, {
         withCredentials: true,
         responseType: 'blob'
@@ -88,7 +85,7 @@ const InspectionDetail = () => {
     setError('');
     const siteName = getSiteName();
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pptx`, {
         withCredentials: true,
         responseType: 'blob'
@@ -219,8 +216,8 @@ const InspectionDetail = () => {
             {slide.layout === 'title_one_image' && (
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
                 {slide.image_1 ? (
-                  <div className="image-preview-container" style={{ width: '100%', maxWidth: '340px' }}>
-                    <img src={getImageUrl(slide.image_1)} alt={slide.title} className="image-preview" style={{ maxHeight: '280px', objectFit: 'contain' }} />
+                  <div className="portrait-image-wrapper">
+                    <img src={getImageUrl(slide.image_1)} alt={slide.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                   </div>
                 ) : (
                   <div style={{ padding: '2rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No photo uploaded.</div>
@@ -233,14 +230,41 @@ const InspectionDetail = () => {
               <div className="two-image-grid">
                 <div className="image-preview-container">
                   {slide.image_1 ? (
-                    <img src={getImageUrl(slide.image_1)} alt="Left Side" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                    <img src={getImageUrl(slide.image_1)} alt="Left Side" className="image-preview" style={{ maxHeight: '180px', objectFit: 'contain' }} />
                   ) : (
                     <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No left photo.</div>
                   )}
                 </div>
                 <div className="image-preview-container">
                   {slide.image_2 ? (
-                    <img src={getImageUrl(slide.image_2)} alt="Right Side" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                    <img src={getImageUrl(slide.image_2)} alt="Right Side" className="image-preview" style={{ maxHeight: '180px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No right photo.</div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Layout 5: Title + 3 Images */}
+            {slide.layout === 'title_three_images' && (
+              <div className="three-image-grid">
+                <div className="image-preview-container">
+                  {slide.image_1 ? (
+                    <img src={getImageUrl(slide.image_1)} alt="Left Side" className="image-preview" style={{ maxHeight: '140px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No left photo.</div>
+                  )}
+                </div>
+                <div className="image-preview-container">
+                  {slide.image_2 ? (
+                    <img src={getImageUrl(slide.image_2)} alt="Middle" className="image-preview" style={{ maxHeight: '140px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No middle photo.</div>
+                  )}
+                </div>
+                <div className="image-preview-container">
+                  {slide.image_3 ? (
+                    <img src={getImageUrl(slide.image_3)} alt="Right Side" className="image-preview" style={{ maxHeight: '140px', objectFit: 'contain' }} />
                   ) : (
                     <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No right photo.</div>
                   )}
@@ -254,7 +278,7 @@ const InspectionDetail = () => {
                 <div className="image-preview-container" style={{ position: 'relative' }}>
                   <span className="image-badge" style={{ background: 'var(--color-danger)' }}>Before</span>
                   {slide.image_1 ? (
-                    <img src={getImageUrl(slide.image_1)} alt="Before" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                    <img src={getImageUrl(slide.image_1)} alt="Before" className="image-preview" style={{ maxHeight: '180px', objectFit: 'contain' }} />
                   ) : (
                     <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No before photo.</div>
                   )}
@@ -262,14 +286,15 @@ const InspectionDetail = () => {
                 <div className="image-preview-container" style={{ position: 'relative' }}>
                   <span className="image-badge" style={{ background: 'var(--color-success)' }}>After</span>
                   {slide.image_2 ? (
-                    <img src={getImageUrl(slide.image_2)} alt="After" className="image-preview" style={{ maxHeight: '220px', objectFit: 'contain' }} />
+                    <img src={getImageUrl(slide.image_2)} alt="After" className="image-preview" style={{ maxHeight: '180px', objectFit: 'contain' }} />
                   ) : (
                     <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic' }}>No after photo.</div>
                   )}
                 </div>
               </div>
             )}
-
+            {/* Slide comments and notes section */}
+            <SlideComments inspectionId={id} slideIndex={slideIdx} />
           </div>
         ))}
 

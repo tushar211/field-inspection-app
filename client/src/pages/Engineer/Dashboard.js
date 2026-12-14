@@ -123,6 +123,7 @@ const Dashboard = () => {
                   <h4 style={{ fontWeight: 600, fontSize: '0.95rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getSiteName(draft)}</h4>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     #{draft.id} &middot; {new Date(draft.created_at).toLocaleDateString()}
+                    {draft.engineer_name && ` \u00b7 Assigned to: ${draft.engineer_name}`}
                   </div>
                 </div>
                 <button onClick={() => navigate(`/engineer/inspection/${draft.id}`)} className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', display: 'flex', gap: '0.2rem', borderColor: 'var(--color-warning)', flexShrink: 0 }}>
@@ -163,6 +164,7 @@ const Dashboard = () => {
                   <h4 style={{ fontWeight: 600, fontSize: '0.95rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getSiteName(comp)}</h4>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     #{comp.id} &middot; {new Date(comp.submitted_at).toLocaleDateString()}
+                    {comp.engineer_name && ` \u00b7 Inspector: ${comp.engineer_name}`}
                   </div>
                 </div>
                 <button onClick={() => navigate(`/engineer/inspection/${comp.id}`)} className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', display: 'flex', gap: '0.2rem', flexShrink: 0 }}>

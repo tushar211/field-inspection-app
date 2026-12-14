@@ -3,10 +3,10 @@ module.exports = {
     {
       name: "fim-app",
       script: "server/index.js",
-      instances: "max",
-      exec_mode: "cluster",
+      instances: 1,
+      exec_mode: "fork",
       watch: false,
-      max_memory_restart: "500M",
+      max_memory_restart: "450M",
       autorestart: true,
       env_production: {
         NODE_ENV: "production",

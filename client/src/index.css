@@ -826,6 +826,14 @@ h1, h2, h3, h4, h5, h6 {
   margin-top: 1rem;
 }
 
+.three-image-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+
 .form-navigation-actions {
   display: flex;
   justify-content: space-between;
@@ -847,6 +855,10 @@ h1, h2, h3, h4, h5, h6 {
 
   .two-image-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .three-image-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -1020,3 +1032,15 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--bg-card-hover);
   color: var(--color-primary);
 }
+
+/* Portrait helper wrapper for single image layouts */
+.portrait-image-wrapper {
+  width: 100%;
+  max-width: 280px;
+  height: 370px;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  position: relative;
+}
+

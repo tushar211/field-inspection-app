@@ -31,7 +31,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     // If not authenticated, redirect to the corresponding login portal
     if (allowedRoles.includes('admin')) {
       return <Navigate to="/admin" replace />;
-    } else if (allowedRoles.includes('engineer')) {
+    } else if (allowedRoles.includes('engineer') || allowedRoles.includes('main_engineer')) {
       return <Navigate to="/engineer/login" replace />;
     } else {
       return <Navigate to="/login" replace />;
@@ -42,7 +42,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     // If authenticated but role is not authorized, redirect to their home portal
     if (user.role === 'admin') {
       return <Navigate to="/admin/dashboard" replace />;
-    } else if (user.role === 'engineer') {
+    } else if (user.role === 'engineer' || user.role === 'main_engineer') {
       return <Navigate to="/engineer/dashboard" replace />;
     } else {
       return <Navigate to="/dashboard" replace />;
@@ -66,7 +66,7 @@ const HomeRedirect = () => {
 
   if (user.role === 'admin') {
     return <Navigate to="/admin/dashboard" replace />;
-  } else if (user.role === 'engineer') {
+  } else if (user.role === 'engineer' || user.role === 'main_engineer') {
     return <Navigate to="/engineer/dashboard" replace />;
   } else {
     return <Navigate to="/dashboard" replace />;
@@ -134,7 +134,7 @@ const App = () => {
             <Route
               path="/engineer/dashboard"
               element={
-                <ProtectedRoute allowedRoles={['engineer']}>
+                <ProtectedRoute allowedRoles={['engineer', 'main_engineer']}>
                   <EngineerDashboard />
                 </ProtectedRoute>
               }
@@ -142,7 +142,7 @@ const App = () => {
             <Route
               path="/engineer/inspection/:id"
               element={
-                <ProtectedRoute allowedRoles={['engineer']}>
+                <ProtectedRoute allowedRoles={['engineer', 'main_engineer']}>
                   <EngineerInspectionForm />
                 </ProtectedRoute>
               }

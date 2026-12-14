@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiUrl, getAssetUrl } from '../../services/api';
 import axios from 'axios';
 import { ArrowLeft, FileDown, Calendar, HardHat, ShieldCheck, MapPin, AlertCircle } from 'lucide-react';
 
@@ -29,22 +29,13 @@ const InspectionDetail = () => {
     fetchInspection();
   }, [id]);
 
-  const getImageUrl = (filePath) => {
-    if (!filePath) return '';
-    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
-      return filePath;
-    }
-    if (window.location.port === '3000') {
-      return `http://${window.location.hostname}:5001${filePath}`;
-    }
-    return filePath;
-  };
+  const getImageUrl = (filePath) => getAssetUrl(filePath);
 
   const handleDownloadPdf = async () => {
     setDownloading(true);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/client/inspections/${id}/pdf`, {
         withCredentials: true,
         responseType: 'blob'

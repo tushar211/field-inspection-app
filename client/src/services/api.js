@@ -1,14 +1,23 @@
 import axios from 'axios';
 
-const getApiUrl = () => {
+export const getApiUrl = () => {
   if (process.env.REACT_APP_API_URL) {
-    return process.env.REACT_APP_API_URL;
+    return process.env.REACT_APP_API_URL.replace(/\/+$/, '');
   }
-  const host = window.location.hostname;
-  if (window.location.port) {
-    return `http://${host}:5001/api`;
+  if (typeof window !== 'undefined' && window.location.port) {
+    return `http://${window.location.hostname}:5001/api`;
   }
   return '/api';
+};
+
+export const getAssetUrl = (filePath) => {
+  if (!filePath) return '';
+  if (filePath.startsWith('http://') || filePath.startsWith('https://') || filePath.startsWith('data:')) {
+    return filePath;
+  }
+  const apiUrl = getApiUrl();
+  const origin = apiUrl.endsWith('/api') ? apiUrl.slice(0, -4) : apiUrl.replace(/\/api$/, '');
+  return `${origin}${filePath}`;
 };
 
 const API_URL = getApiUrl();

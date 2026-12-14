@@ -94,12 +94,12 @@ exports.generatePptx = async (inspectionId) => {
       if (slideData.image_1) {
         const imagePath = path.join(__dirname, '..', slideData.image_1);
         if (fs.existsSync(imagePath)) {
-          slide.addImage({ path: imagePath, x: 1.8, y: 1.1, w: 6.4, h: 4.8 });
+          slide.addImage({ path: imagePath, x: 3.5, y: 1.1, w: 3.0, h: 4.2 });
         } else {
-          slide.addText('[Image Missing]', { x: 3.5, y: 3.0, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 18, align: 'center' });
+          slide.addText('[Image Missing]', { x: 3.5, y: 2.8, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 18, align: 'center' });
         }
       } else {
-        slide.addText('[No Image Uploaded]', { x: 3.5, y: 3.0, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 18, align: 'center' });
+        slide.addText('[No Image Uploaded]', { x: 3.5, y: 2.8, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 18, align: 'center' });
       }
 
     } else if (slideData.layout === 'title_two_images') {
@@ -114,24 +114,24 @@ exports.generatePptx = async (inspectionId) => {
       if (slideData.image_1) {
         const imagePath = path.join(__dirname, '..', slideData.image_1);
         if (fs.existsSync(imagePath)) {
-          slide.addImage({ path: imagePath, x: 0.5, y: 1.1, w: 4.2, h: 4.8 });
+          slide.addImage({ path: imagePath, x: 0.5, y: 1.5, w: 4.2, h: 3.15 });
         } else {
-          slide.addText('[Image Missing]', { x: 1.0, y: 3.0, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
+          slide.addText('[Image Missing]', { x: 1.0, y: 2.6, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
         }
       } else {
-        slide.addText('[No Image Uploaded]', { x: 1.0, y: 3.0, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
+        slide.addText('[No Image Uploaded]', { x: 1.0, y: 2.6, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
       }
 
       // Image 2 (Right)
       if (slideData.image_2) {
         const imagePath = path.join(__dirname, '..', slideData.image_2);
         if (fs.existsSync(imagePath)) {
-          slide.addImage({ path: imagePath, x: 5.3, y: 1.1, w: 4.2, h: 4.8 });
+          slide.addImage({ path: imagePath, x: 5.3, y: 1.5, w: 4.2, h: 3.15 });
         } else {
-          slide.addText('[Image Missing]', { x: 6.0, y: 3.0, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
+          slide.addText('[Image Missing]', { x: 6.0, y: 2.6, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
         }
       } else {
-        slide.addText('[No Image Uploaded]', { x: 6.0, y: 3.0, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
+        slide.addText('[No Image Uploaded]', { x: 6.0, y: 2.6, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
       }
 
     } else if (slideData.layout === 'title_before_after') {
@@ -143,29 +143,72 @@ exports.generatePptx = async (inspectionId) => {
       });
 
       // BEFORE block (Left)
-      slide.addText('BEFORE', { x: 0.5, y: 0.9, w: 4.2, h: 0.4, fontSize: 16, bold: true, color: 'EF4444', align: 'center', fontFace: 'Arial' });
+      slide.addText('BEFORE', { x: 0.5, y: 1.1, w: 4.2, h: 0.4, fontSize: 16, bold: true, color: 'EF4444', align: 'center', fontFace: 'Arial' });
       if (slideData.image_1) {
         const imagePath = path.join(__dirname, '..', slideData.image_1);
         if (fs.existsSync(imagePath)) {
-          slide.addImage({ path: imagePath, x: 0.5, y: 1.4, w: 4.2, h: 4.5 });
+          slide.addImage({ path: imagePath, x: 0.5, y: 1.6, w: 4.2, h: 3.15 });
         } else {
-          slide.addText('[Before Image Missing]', { x: 1.0, y: 3.0, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
+          slide.addText('[Before Image Missing]', { x: 1.0, y: 2.8, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
         }
       } else {
-        slide.addText('[No Image]', { x: 1.0, y: 3.0, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
+        slide.addText('[No Image]', { x: 1.0, y: 2.8, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
       }
 
       // AFTER block (Right)
-      slide.addText('AFTER', { x: 5.3, y: 0.9, w: 4.2, h: 0.4, fontSize: 16, bold: true, color: '10B981', align: 'center', fontFace: 'Arial' });
+      slide.addText('AFTER', { x: 5.3, y: 1.1, w: 4.2, h: 0.4, fontSize: 16, bold: true, color: '10B981', align: 'center', fontFace: 'Arial' });
       if (slideData.image_2) {
         const imagePath = path.join(__dirname, '..', slideData.image_2);
         if (fs.existsSync(imagePath)) {
-          slide.addImage({ path: imagePath, x: 5.3, y: 1.4, w: 4.2, h: 4.5 });
+          slide.addImage({ path: imagePath, x: 5.3, y: 1.6, w: 4.2, h: 3.15 });
         } else {
-          slide.addText('[After Image Missing]', { x: 6.0, y: 3.0, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
+          slide.addText('[After Image Missing]', { x: 6.0, y: 2.8, w: 3.0, h: 0.8, color: 'EF4444', fontSize: 16, align: 'center' });
         }
       } else {
-        slide.addText('[No Image]', { x: 6.0, y: 3.0, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
+        slide.addText('[No Image]', { x: 6.0, y: 2.8, w: 3.0, h: 0.8, color: '9CA3AF', fontSize: 16, align: 'center' });
+      }
+    } else if (slideData.layout === 'title_three_images') {
+      // 5. Title + 3 Images Slide
+      slide.addText(slideData.title || 'Site Slide', {
+        x: 0.5, y: 0.3, w: 9.0, h: 0.6,
+        fontSize: 24, bold: true, color: 'F3F4F6',
+        fontFace: 'Arial'
+      });
+
+      // Image 1 (Left)
+      if (slideData.image_1) {
+        const imagePath = path.join(__dirname, '..', slideData.image_1);
+        if (fs.existsSync(imagePath)) {
+          slide.addImage({ path: imagePath, x: 0.5, y: 1.8, w: 2.7, h: 2.0 });
+        } else {
+          slide.addText('[Image Missing]', { x: 0.5, y: 2.5, w: 2.7, h: 0.8, color: 'EF4444', fontSize: 14, align: 'center' });
+        }
+      } else {
+        slide.addText('[No Image Uploaded]', { x: 0.5, y: 2.5, w: 2.7, h: 0.8, color: '9CA3AF', fontSize: 14, align: 'center' });
+      }
+
+      // Image 2 (Middle)
+      if (slideData.image_2) {
+        const imagePath = path.join(__dirname, '..', slideData.image_2);
+        if (fs.existsSync(imagePath)) {
+          slide.addImage({ path: imagePath, x: 3.65, y: 1.8, w: 2.7, h: 2.0 });
+        } else {
+          slide.addText('[Image Missing]', { x: 3.65, y: 2.5, w: 2.7, h: 0.8, color: 'EF4444', fontSize: 14, align: 'center' });
+        }
+      } else {
+        slide.addText('[No Image Uploaded]', { x: 3.65, y: 2.5, w: 2.7, h: 0.8, color: '9CA3AF', fontSize: 14, align: 'center' });
+      }
+
+      // Image 3 (Right)
+      if (slideData.image_3) {
+        const imagePath = path.join(__dirname, '..', slideData.image_3);
+        if (fs.existsSync(imagePath)) {
+          slide.addImage({ path: imagePath, x: 6.8, y: 1.8, w: 2.7, h: 2.0 });
+        } else {
+          slide.addText('[Image Missing]', { x: 6.8, y: 2.5, w: 2.7, h: 0.8, color: 'EF4444', fontSize: 14, align: 'center' });
+        }
+      } else {
+        slide.addText('[No Image Uploaded]', { x: 6.8, y: 2.5, w: 2.7, h: 0.8, color: '9CA3AF', fontSize: 14, align: 'center' });
       }
     }
   }

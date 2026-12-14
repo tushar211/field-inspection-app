@@ -17,14 +17,14 @@ const Navbar = () => {
       <div className="navbar-top">
         <div className="nav-brand" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }} onClick={() => {
           if (user.role === 'admin') navigate('/admin/dashboard');
-          else if (user.role === 'engineer') navigate('/engineer/dashboard');
+          else if (user.role === 'engineer' || user.role === 'main_engineer') navigate('/engineer/dashboard');
         }}>
           <img src="/logo.png" alt="Nandan Group Logo" style={{ height: '28px', objectFit: 'contain', display: 'block' }} />
         </div>
 
         <div className="nav-user">
           <span className="user-badge" style={{ textTransform: 'capitalize' }}>
-            {user.role === 'admin' ? 'Admin' : `Eng: ${user.name}`}
+            {user.role === 'admin' ? 'Admin' : (user.role === 'main_engineer' ? `Lead: ${user.name}` : `Eng: ${user.name}`)}
           </span>
           <button
             onClick={logout}
@@ -53,7 +53,7 @@ const Navbar = () => {
         )}
 
         {/* Engineer Navigation */}
-        {user.role === 'engineer' && (
+        {(user.role === 'engineer' || user.role === 'main_engineer') && (
           <>
             <Link to="/engineer/dashboard" className={`nav-link ${isActive('/engineer/dashboard') ? 'active' : ''}`}>
               Dashboard

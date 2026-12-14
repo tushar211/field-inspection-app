@@ -1,7 +1,8 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_OPTIONS = {
@@ -101,7 +102,7 @@ exports.engineerLogin = async (req, res) => {
   }
 
   try {
-    const result = await db.query('SELECT * FROM users WHERE engineer_id = $1 AND role = $2', [engineer_id, 'engineer']);
+    const result = await db.query('SELECT * FROM users WHERE engineer_id = $1 AND role IN ($2, $3)', [engineer_id, 'engineer', 'main_engineer']);
     
     if (result.rows.length === 0) {
       return res.status(401).json({
@@ -178,7 +179,7 @@ exports.sendOtp = async (req, res) => {
 
   try {
     // Validate that the mobile number exists for an admin or engineer
-    const userCheck = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3)', [mobile, 'admin', 'engineer']);
+    const userCheck = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)', [mobile, 'admin', 'engineer', 'main_engineer']);
     if (userCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -255,7 +256,7 @@ exports.verifyOtp = async (req, res) => {
     await db.query('UPDATE otp_logs SET used = TRUE WHERE id = $1', [log.id]);
 
     // Check if user exists in the database
-    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3)', [mobile, 'admin', 'engineer']);
+    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)', [mobile, 'admin', 'engineer', 'main_engineer']);
     
     if (userResult.rows.length === 0) {
       return res.status(404).json({

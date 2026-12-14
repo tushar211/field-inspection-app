@@ -6,9 +6,10 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(255) NOT NULL,
     mobile VARCHAR(15) UNIQUE,
     email VARCHAR(255) UNIQUE,
-    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'client', 'engineer')),
+    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'client', 'engineer', 'main_engineer')),
     engineer_id VARCHAR(50) UNIQUE, -- ID assigned to engineers by admin
     password_hash VARCHAR(255), -- NULL for clients (they use OTP)
+    supervisor_id INT REFERENCES users(id) ON DELETE SET NULL,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -71,3 +72,15 @@ CREATE INDEX IF NOT EXISTS idx_images_type ON images(type);
 
 CREATE INDEX IF NOT EXISTS idx_otp_logs_mobile ON otp_logs(mobile);
 CREATE INDEX IF NOT EXISTS idx_otp_logs_expires_at ON otp_logs(expires_at);
+
+CREATE TABLE IF NOT EXISTS slide_comments (
+    id SERIAL PRIMARY KEY,
+    inspection_id INT REFERENCES inspections(id) ON DELETE CASCADE,
+    slide_index INT NOT NULL,
+    user_id INT REFERENCES users(id) ON DELETE CASCADE,
+    comment TEXT NOT NULL,
+    parent_id INT REFERENCES slide_comments(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_slide_comments_inspection ON slide_comments(inspection_id);

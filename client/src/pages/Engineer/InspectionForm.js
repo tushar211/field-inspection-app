@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiUrl, getAssetUrl } from '../../services/api';
 import axios from 'axios';
 import { 
   ArrowLeft, ArrowUp, ArrowDown, Trash2, Edit3, Plus, 
   Upload, FileDown, CheckSquare, Save, Play, Image as ImageIcon,
-  ArrowRightLeft, FileImage, ShieldAlert, Sparkles, CheckCircle
+  ArrowRightLeft, FileImage, ShieldAlert, Sparkles, CheckCircle, X
 } from 'lucide-react';
+import SlideComments from '../../components/SlideComments';
 
 const InspectionForm = () => {
   const { id } = useParams();
@@ -40,9 +41,11 @@ const InspectionForm = () => {
   const [editWorkName, setEditWorkName] = useState('');
   const [editImage1, setEditImage1] = useState('');
   const [editImage2, setEditImage2] = useState('');
+  const [editImage3, setEditImage3] = useState('');
 
   const fileInputRef1 = useRef(null);
   const fileInputRef2 = useRef(null);
+  const fileInputRef3 = useRef(null);
 
   useEffect(() => {
     fetchSiteData();
@@ -157,6 +160,10 @@ const InspectionForm = () => {
       newSlide.work_name = '';
     } else if (layoutType === 'title_one_image') {
       newSlide.image_1 = '';
+    } else if (layoutType === 'title_three_images') {
+      newSlide.image_1 = '';
+      newSlide.image_2 = '';
+      newSlide.image_3 = '';
     } else {
       newSlide.image_1 = '';
       newSlide.image_2 = '';
@@ -179,6 +186,7 @@ const InspectionForm = () => {
     setEditWorkName(slide.work_name || '');
     setEditImage1(slide.image_1 || '');
     setEditImage2(slide.image_2 || '');
+    setEditImage3(slide.image_3 || '');
     setError('');
   };
 
@@ -195,6 +203,10 @@ const InspectionForm = () => {
       current.work_name = editWorkName;
     } else if (current.layout === 'title_one_image') {
       current.image_1 = editImage1;
+    } else if (current.layout === 'title_three_images') {
+      current.image_1 = editImage1;
+      current.image_2 = editImage2;
+      current.image_3 = editImage3;
     } else {
       current.image_1 = editImage1;
       current.image_2 = editImage2;
@@ -225,7 +237,7 @@ const InspectionForm = () => {
     formData.append('image', file);
 
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.post(`${apiUrlBase}/engineer/inspections/${id}/images`, formData, {
         withCredentials: true,
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -235,14 +247,64 @@ const InspectionForm = () => {
         const filePath = response.data.data.filePath;
         if (field === 'image_1') {
           setEditImage1(filePath);
-        } else {
+        } else if (field === 'image_2') {
           setEditImage2(filePath);
+        } else if (field === 'image_3') {
+          setEditImage3(filePath);
+        }
+
+        // Auto-save the image path immediately to the slide draft
+        if (editingSlideIndex !== null) {
+          const updated = [...slides];
+          const current = { ...updated[editingSlideIndex] };
+          
+          if (field === 'image_1') {
+            current.image_1 = filePath;
+          } else if (field === 'image_2') {
+            current.image_2 = filePath;
+          } else if (field === 'image_3') {
+            current.image_3 = filePath;
+          }
+
+          updated[editingSlideIndex] = current;
+          setSlides(updated);
+          saveDraft(updated);
         }
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to upload image.');
     } finally {
       setUploadingField(null);
+    }
+  };
+
+  // Remove uploaded photo
+  const handleRemoveImage = (field) => {
+    if (status === 'submitted') return;
+
+    if (field === 'image_1') {
+      setEditImage1('');
+    } else if (field === 'image_2') {
+      setEditImage2('');
+    } else if (field === 'image_3') {
+      setEditImage3('');
+    }
+
+    if (editingSlideIndex !== null) {
+      const updated = [...slides];
+      const current = { ...updated[editingSlideIndex] };
+      
+      if (field === 'image_1') {
+        current.image_1 = '';
+      } else if (field === 'image_2') {
+        current.image_2 = '';
+      } else if (field === 'image_3') {
+        current.image_3 = '';
+      }
+
+      updated[editingSlideIndex] = current;
+      setSlides(updated);
+      saveDraft(updated);
     }
   };
 
@@ -273,7 +335,7 @@ const InspectionForm = () => {
     setLoading(true);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/engineer/inspections/${id}/pdf`, {
         withCredentials: true,
         responseType: 'blob'
@@ -299,7 +361,7 @@ const InspectionForm = () => {
     setLoading(true);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/engineer/inspections/${id}/pptx`, {
         withCredentials: true,
         responseType: 'blob'
@@ -321,11 +383,7 @@ const InspectionForm = () => {
     }
   };
 
-  const getImageUrl = (path) => {
-    if (!path) return '';
-    const origin = process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000';
-    return `${origin}${path}`;
-  };
+  const getImageUrl = (path) => getAssetUrl(path);
 
   if (loading && slides.length === 0) {
     return <div className="loading-container">Loading Site Builder...</div>;
@@ -413,8 +471,8 @@ const InspectionForm = () => {
 
           {/* 3. Image Upload Zones */}
           {currentSlide.layout === 'title_one_image' && (
-            <div className="form-group">
-              <label className="form-label">Slide Photo</label>
+            <div className="form-group" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <label className="form-label" style={{ alignSelf: 'flex-start' }}>Slide Photo (Portrait)</label>
               <input 
                 type="file" 
                 accept="image/*" 
@@ -423,21 +481,47 @@ const InspectionForm = () => {
                 onChange={(e) => handleFileUpload(e, 'image_1')}
               />
               <div 
-                className="glass-card" 
+                className="glass-card portrait-image-wrapper" 
                 style={{ 
-                  height: '300px', 
                   display: 'flex', 
                   flexDirection: 'column', 
                   justifyContent: 'center', 
                   alignItems: 'center', 
                   border: '2px dashed var(--border-color)',
                   cursor: status === 'submitted' ? 'default' : 'pointer',
-                  overflow: 'hidden'
                 }}
                 onClick={() => status === 'draft' && fileInputRef1.current.click()}
               >
                 {editImage1 ? (
-                  <img src={getImageUrl(editImage1)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+                    <img src={getImageUrl(editImage1)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                    {status === 'draft' && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_1'); }}
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          right: '10px',
+                          background: 'rgba(239, 68, 68, 0.9)',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '50%',
+                          width: '28px',
+                          height: '28px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                          zIndex: 10
+                        }}
+                        title="Remove Photo"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <>
                     <Upload size={40} style={{ color: 'var(--text-muted)', marginBottom: '1rem' }} />
@@ -468,7 +552,7 @@ const InspectionForm = () => {
                 <div 
                   className="glass-card" 
                   style={{ 
-                    height: '240px', 
+                    height: '180px', 
                     display: 'flex', 
                     flexDirection: 'column', 
                     justifyContent: 'center', 
@@ -484,7 +568,35 @@ const InspectionForm = () => {
                     <span className="badge badge-before" style={{ position: 'absolute', top: 10, left: 10, background: 'var(--color-danger)', color: 'white', padding: '0.2rem 0.5rem', fontSize: '0.75rem', fontWeight: 'bold', borderRadius: '4px' }}>BEFORE</span>
                   )}
                   {editImage1 ? (
-                    <img src={getImageUrl(editImage1)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                    <>
+                      <img src={getImageUrl(editImage1)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      {status === 'draft' && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_1'); }}
+                          style={{
+                            position: 'absolute',
+                            top: '10px',
+                            right: '10px',
+                            background: 'rgba(239, 68, 68, 0.9)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '50%',
+                            width: '28px',
+                            height: '28px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                            zIndex: 10
+                          }}
+                          title="Remove Photo"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <>
                       <Upload size={32} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem' }} />
@@ -509,7 +621,7 @@ const InspectionForm = () => {
                 <div 
                   className="glass-card" 
                   style={{ 
-                    height: '240px', 
+                    height: '180px', 
                     display: 'flex', 
                     flexDirection: 'column', 
                     justifyContent: 'center', 
@@ -525,7 +637,35 @@ const InspectionForm = () => {
                     <span className="badge badge-after" style={{ position: 'absolute', top: 10, left: 10, background: 'var(--color-success)', color: 'white', padding: '0.2rem 0.5rem', fontSize: '0.75rem', fontWeight: 'bold', borderRadius: '4px' }}>AFTER</span>
                   )}
                   {editImage2 ? (
-                    <img src={getImageUrl(editImage2)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                    <>
+                      <img src={getImageUrl(editImage2)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      {status === 'draft' && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_2'); }}
+                          style={{
+                            position: 'absolute',
+                            top: '10px',
+                            right: '10px',
+                            background: 'rgba(239, 68, 68, 0.9)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '50%',
+                            width: '28px',
+                            height: '28px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                            zIndex: 10
+                          }}
+                          title="Remove Photo"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <>
                       <Upload size={32} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem' }} />
@@ -538,6 +678,205 @@ const InspectionForm = () => {
             </div>
           )}
 
+            {/* 5. Three Images Layout */}
+            {currentSlide.layout === 'title_three_images' && (
+              <div className="three-image-grid">
+                
+                {/* Photo 1 (Left) */}
+                <div className="form-group">
+                  <label className="form-label">Left Photo</label>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    ref={fileInputRef1} 
+                    style={{ display: 'none' }} 
+                    onChange={(e) => handleFileUpload(e, 'image_1')}
+                  />
+                  <div 
+                    className="glass-card" 
+                    style={{ 
+                      height: '140px', 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      justifyContent: 'center', 
+                      alignItems: 'center', 
+                      border: '2px dashed var(--border-color)',
+                      cursor: status === 'submitted' ? 'default' : 'pointer',
+                      overflow: 'hidden',
+                      position: 'relative'
+                    }}
+                    onClick={() => status === 'draft' && fileInputRef1.current.click()}
+                  >
+                    {editImage1 ? (
+                      <>
+                        <img src={getImageUrl(editImage1)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        {status === 'draft' && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_1'); }}
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'rgba(239, 68, 68, 0.9)',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: '28px',
+                              height: '28px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                              zIndex: 10
+                            }}
+                            title="Remove Photo"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={32} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem' }} />
+                        <span style={{ fontSize: '0.85rem' }}>{uploadingField === 'image_1' ? 'Uploading...' : 'Upload Left Photo'}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Photo 2 (Middle) */}
+                <div className="form-group">
+                  <label className="form-label">Middle Photo</label>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    ref={fileInputRef2} 
+                    style={{ display: 'none' }} 
+                    onChange={(e) => handleFileUpload(e, 'image_2')}
+                  />
+                  <div 
+                    className="glass-card" 
+                    style={{ 
+                      height: '140px', 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      justifyContent: 'center', 
+                      alignItems: 'center', 
+                      border: '2px dashed var(--border-color)',
+                      cursor: status === 'submitted' ? 'default' : 'pointer',
+                      overflow: 'hidden',
+                      position: 'relative'
+                    }}
+                    onClick={() => status === 'draft' && fileInputRef2.current.click()}
+                  >
+                    {editImage2 ? (
+                      <>
+                        <img src={getImageUrl(editImage2)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        {status === 'draft' && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_2'); }}
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'rgba(239, 68, 68, 0.9)',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: '28px',
+                              height: '28px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                              zIndex: 10
+                            }}
+                            title="Remove Photo"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={32} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem' }} />
+                        <span style={{ fontSize: '0.85rem' }}>{uploadingField === 'image_2' ? 'Uploading...' : 'Upload Middle Photo'}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Photo 3 (Right) */}
+                <div className="form-group">
+                  <label className="form-label">Right Photo</label>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    ref={fileInputRef3} 
+                    style={{ display: 'none' }} 
+                    onChange={(e) => handleFileUpload(e, 'image_3')}
+                  />
+                  <div 
+                    className="glass-card" 
+                    style={{ 
+                      height: '140px', 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      justifyContent: 'center', 
+                      alignItems: 'center', 
+                      border: '2px dashed var(--border-color)',
+                      cursor: status === 'submitted' ? 'default' : 'pointer',
+                      overflow: 'hidden',
+                      position: 'relative'
+                    }}
+                    onClick={() => status === 'draft' && fileInputRef3.current.click()}
+                  >
+                    {editImage3 ? (
+                      <>
+                        <img src={getImageUrl(editImage3)} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        {status === 'draft' && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleRemoveImage('image_3'); }}
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'rgba(239, 68, 68, 0.9)',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: '28px',
+                              height: '28px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                              zIndex: 10
+                            }}
+                            title="Remove Photo"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={32} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem' }} />
+                        <span style={{ fontSize: '0.85rem' }}>{uploadingField === 'image_3' ? 'Uploading...' : 'Upload Right Photo'}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+            )}
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '3rem' }}>
             <button onClick={() => setEditingSlideIndex(null)} className="btn btn-secondary">
               Cancel
@@ -548,6 +887,8 @@ const InspectionForm = () => {
               </button>
             )}
           </div>
+          {/* Slide reviews and comments panel */}
+          <SlideComments inspectionId={id} slideIndex={editingSlideIndex} />
         </div>
       </div>
     );
@@ -787,6 +1128,23 @@ const InspectionForm = () => {
                 <h4 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Before / After</h4>
               </div>
 
+              {/* 5. Title + 3 Images */}
+              <div 
+                className="glass-card" 
+                style={{ padding: '1rem', cursor: 'pointer', textAlign: 'center', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)' }}
+                onClick={() => handleAddSlide('title_three_images')}
+              >
+                <div style={{ height: '100px', border: '1px solid var(--border-color)', borderRadius: '6px', background: 'rgba(255,255,255,0.01)', marginBottom: '0.75rem', padding: '0.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>Title Header</div>
+                  <div style={{ display: 'flex', gap: '0.25rem', width: '95%', height: '60px' }}>
+                    <div style={{ width: '33.3%', background: 'rgba(59,130,246,0.2)', borderRadius: '4px', border: '1px solid var(--color-primary)' }}></div>
+                    <div style={{ width: '33.3%', background: 'rgba(59,130,246,0.2)', borderRadius: '4px', border: '1px solid var(--color-primary)' }}></div>
+                    <div style={{ width: '33.3%', background: 'rgba(59,130,246,0.2)', borderRadius: '4px', border: '1px solid var(--color-primary)' }}></div>
+                  </div>
+                </div>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Title + 3 Images</h4>
+              </div>
+
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2rem' }}>
@@ -980,30 +1338,39 @@ const InspectionForm = () => {
                           alignItems: 'center',
                           width: '100%',
                           flex: 1,
-                          overflow: 'hidden',
-                          border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
-                          borderRadius: '8px',
-                          background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
-                          padding: '0.5rem',
                           minHeight: 0
                         }}>
-                          {currentSlide.image_1 ? (
-                            <img 
-                              src={getImageUrl(currentSlide.image_1)} 
-                              alt="Site Preview" 
-                              style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} 
-                            />
-                          ) : (
-                            <div style={{ color: '#94a3b8', fontSize: '0.9rem', fontStyle: 'italic' }}>No Image Uploaded</div>
-                          )}
+                          <div style={{
+                            width: '240px',
+                            height: '320px',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            padding: '0.5rem',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden'
+                          }}>
+                            {currentSlide.image_1 ? (
+                              <img 
+                                src={getImageUrl(currentSlide.image_1)} 
+                                alt="Site Preview" 
+                                style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} 
+                              />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.9rem', fontStyle: 'italic' }}>No Image Uploaded</div>
+                            )}
+                          </div>
                         </div>
                       )}
 
                       {/* Layout: title_two_images */}
                       {currentSlide.layout === 'title_two_images' && (
-                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0 }}>
+                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
                           <div style={{
                             width: '50%',
+                            height: '240px',
                             border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
                             borderRadius: '8px',
                             background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
@@ -1021,6 +1388,7 @@ const InspectionForm = () => {
                           </div>
                           <div style={{
                             width: '50%',
+                            height: '240px',
                             border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
                             borderRadius: '8px',
                             background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
@@ -1041,9 +1409,10 @@ const InspectionForm = () => {
 
                       {/* Layout: title_before_after */}
                       {currentSlide.layout === 'title_before_after' && (
-                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0 }}>
+                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
                           <div style={{
                             width: '50%',
+                            height: '240px',
                             border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
                             borderRadius: '8px',
                             background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
@@ -1075,6 +1444,7 @@ const InspectionForm = () => {
                           </div>
                           <div style={{
                             width: '50%',
+                            height: '240px',
                             border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
                             borderRadius: '8px',
                             background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
@@ -1102,6 +1472,66 @@ const InspectionForm = () => {
                               <img src={getImageUrl(currentSlide.image_2)} alt="After" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
                             ) : (
                               <div style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>No AFTER Image</div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Layout: title_three_images */}
+                      {currentSlide.layout === 'title_three_images' && (
+                        <div style={{ display: 'flex', gap: '1rem', width: '100%', flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
+                          <div style={{
+                            width: '33.3%',
+                            height: '160px',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            padding: '0.5rem'
+                          }}>
+                            {currentSlide.image_1 ? (
+                              <img src={getImageUrl(currentSlide.image_1)} alt="Left" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontStyle: 'italic' }}>No Image (Left)</div>
+                            )}
+                          </div>
+                          <div style={{
+                            width: '33.3%',
+                            height: '160px',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            padding: '0.5rem'
+                          }}>
+                            {currentSlide.image_2 ? (
+                              <img src={getImageUrl(currentSlide.image_2)} alt="Middle" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontStyle: 'italic' }}>No Image (Middle)</div>
+                            )}
+                          </div>
+                          <div style={{
+                            width: '33.3%',
+                            height: '160px',
+                            border: previewStyle === 'pdf' ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)',
+                            borderRadius: '8px',
+                            background: previewStyle === 'pdf' ? '#f8fafc' : '#111827',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            padding: '0.5rem'
+                          }}>
+                            {currentSlide.image_3 ? (
+                              <img src={getImageUrl(currentSlide.image_3)} alt="Right" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px' }} />
+                            ) : (
+                              <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontStyle: 'italic' }}>No Image (Right)</div>
                             )}
                           </div>
                         </div>
@@ -1158,6 +1588,9 @@ const InspectionForm = () => {
                 Next &rarr;
               </button>
             </div>
+
+            {/* Slide comments and notes section inside preview */}
+            <SlideComments inspectionId={id} slideIndex={previewSlideIdx} />
 
             {/* Modal Actions */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem' }}>

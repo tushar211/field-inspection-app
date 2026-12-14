@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiUrl } from '../../services/api';
 import axios from 'axios';
 import { ClipboardList, Filter, FileDown, Search, Eye, AlertCircle, Sparkles } from 'lucide-react';
 
@@ -61,7 +61,7 @@ const Inspections = () => {
     setDownloadingId(`pdf-${id}`);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pdf`, {
         withCredentials: true,
         responseType: 'blob'
@@ -89,7 +89,7 @@ const Inspections = () => {
     setDownloadingId(`pptx-${id}`);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/admin/inspections/${id}/pptx`, {
         withCredentials: true,
         responseType: 'blob'

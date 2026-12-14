@@ -5,61 +5,62 @@ set -e
 
 echo "=== Starting Field Inspection Management System Deployment ==="
 
-# Step 1: Pull latest changes
-echo "Step 1: Pulling latest changes from git..."
-# git pull origin main (uncomment in actual repository setup)
-
-# Load environment variables
+# Load environment variables safely
 if [ -f server/.env ]; then
   echo "Loading server environment variables..."
-  export $(grep -v '^#' server/.env | xargs)
+  set -a
+  # shellcheck disable=SC1091
+  source server/.env
+  set +a
 else
   echo "WARNING: server/.env file not found. Database URL and client URL might be missing."
 fi
 
-# Step 2: Install server dependencies
-echo "Step 2: Installing server dependencies..."
+# Step 1: Install server dependencies
+echo "Step 1: Installing server dependencies..."
 cd server
-npm install --production
+npm install --omit=dev
 cd ..
 
-# Step 3: Install client dependencies
-echo "Step 3: Installing client dependencies..."
+# Step 2: Install client dependencies & build React App
+echo "Step 2: Installing client dependencies and building React frontend..."
 cd client
 npm install
-cd ..
-
-# Step 4: Build React App
-echo "Step 4: Building React frontend..."
-cd client
 npm run build
 cd ..
 
-# Step 5: Setup build folder structure and copy files
-echo "Step 5: Setup deployment web folder..."
-sudo mkdir -p /var/www/fim-app/client
-sudo cp -r client/build /var/www/fim-app/client/
+# Step 3: Ensure deployment web folder exists if deploying from another directory
+DEPLOY_ROOT="/var/www/fim-app"
+CURRENT_ROOT="$(pwd)"
+if [ "$CURRENT_ROOT" != "$DEPLOY_ROOT" ]; then
+  echo "Step 3: Syncing build to $DEPLOY_ROOT/client/build..."
+  sudo mkdir -p "$DEPLOY_ROOT/client/build"
+  sudo rm -rf "$DEPLOY_ROOT/client/build"/*
+  sudo cp -r client/build/* "$DEPLOY_ROOT/client/build/"
+else
+  echo "Step 3: Already inside $DEPLOY_ROOT; client/build is in place."
+fi
 
-# Step 6: Run database migrations
-echo "Step 6: Running database migrations (schema.sql)..."
+# Step 4: Run database schema & migrations
+echo "Step 4: Running database schema and migrations..."
 if [ -n "$DATABASE_URL" ]; then
-  # Inject schema into Postgres using the database URL
   psql "$DATABASE_URL" -f server/db/schema.sql
+  node server/scripts/migrate-role-comments.js
 else
   echo "WARNING: DATABASE_URL not set. Skipping schema execution. Ensure DB tables are configured manually."
 fi
 
-# Step 7: Restart process manager
-echo "Step 7: Restarting PM2 process cluster..."
+# Step 5: Restart process manager
+echo "Step 5: Restarting PM2 process..."
 pm2 startOrGracefulReload ecosystem.config.js --env production
 pm2 save
 
-# Step 8: Reload web server
-echo "Step 8: Reloading Nginx configuration..."
+# Step 6: Reload web server
+echo "Step 6: Reloading Nginx configuration..."
 sudo nginx -t
-sudo nginx -s reload
+sudo systemctl reload nginx
 
-# Step 9: Success message
+# Step 7: Success message
 echo "=== FIMS Deployment Successful ==="
 if [ -n "$CLIENT_URL" ]; then
   echo "Visit your application at: $CLIENT_URL"

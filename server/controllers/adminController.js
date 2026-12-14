@@ -9,8 +9,8 @@ const fs = require('fs');
 exports.getEngineers = async (req, res) => {
   try {
     const result = await db.query(
-      'SELECT id, name, email, mobile, engineer_id, is_active, created_at FROM users WHERE role = $1 ORDER BY id DESC',
-      ['engineer']
+      'SELECT id, name, email, mobile, engineer_id, role, supervisor_id, is_active, created_at FROM users WHERE role IN ($1, $2) ORDER BY id DESC',
+      ['engineer', 'main_engineer']
     );
     return res.json({
       success: true,
@@ -68,11 +68,14 @@ exports.createEngineer = async (req, res) => {
     const saltRounds = 12;
     const password_hash = await bcrypt.hash(password, saltRounds);
 
+    const role = req.body.role || 'engineer';
+    const supervisor_id = req.body.supervisor_id || null;
+
     const result = await db.query(
-      `INSERT INTO users (name, engineer_id, password_hash, mobile, email, role, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, name, engineer_id, mobile, email, is_active, created_at`,
-      [name, engineer_id, password_hash, mobile, email ? email.toLowerCase() : null, 'engineer', true]
+      `INSERT INTO users (name, engineer_id, password_hash, mobile, email, role, supervisor_id, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, name, engineer_id, mobile, email, role, supervisor_id, is_active, created_at`,
+      [name, engineer_id, password_hash, mobile, email ? email.toLowerCase() : null, role, supervisor_id, true]
     );
 
     return res.status(201).json({
@@ -108,7 +111,7 @@ exports.updateEngineer = async (req, res) => {
 
   try {
     // Check if engineer exists
-    const userCheck = await db.query('SELECT * FROM users WHERE id = $1 AND role = $2', [id, 'engineer']);
+    const userCheck = await db.query('SELECT * FROM users WHERE id = $1 AND role IN ($2, $3)', [id, 'engineer', 'main_engineer']);
     if (userCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -139,22 +142,25 @@ exports.updateEngineer = async (req, res) => {
       });
     }
 
+    const role = req.body.role || 'engineer';
+    const supervisor_id = req.body.supervisor_id || null;
+
     let query = `
       UPDATE users 
-      SET name = $1, engineer_id = $2, mobile = $3, email = $4, is_active = $5
+      SET name = $1, engineer_id = $2, mobile = $3, email = $4, role = $5, supervisor_id = $6, is_active = $7
     `;
-    const params = [name, engineer_id, mobile, email ? email.toLowerCase() : null, is_active === undefined ? true : is_active];
+    const params = [name, engineer_id, mobile, email ? email.toLowerCase() : null, role, supervisor_id, is_active === undefined ? true : is_active];
 
     if (password && password.trim() !== '') {
       const password_hash = await bcrypt.hash(password, 12);
-      query += `, password_hash = $6 WHERE id = $7`;
+      query += `, password_hash = $8 WHERE id = $9`;
       params.push(password_hash, id);
     } else {
-      query += ` WHERE id = $6`;
+      query += ` WHERE id = $8`;
       params.push(id);
     }
 
-    query += ` RETURNING id, name, engineer_id, mobile, email, is_active, created_at`;
+    query += ` RETURNING id, name, engineer_id, mobile, email, role, supervisor_id, is_active, created_at`;
     const result = await db.query(query, params);
 
     return res.json({
@@ -179,7 +185,7 @@ exports.deleteEngineer = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const userCheck = await db.query('SELECT * FROM users WHERE id = $1 AND role = $2', [id, 'engineer']);
+    const userCheck = await db.query('SELECT * FROM users WHERE id = $1 AND role IN ($2, $3)', [id, 'engineer', 'main_engineer']);
     if (userCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,

@@ -275,18 +275,38 @@ exports.submitInspection = async (req, res) => {
 exports.getEngineerInspections = async (req, res) => {
   try {
     const engineerId = req.user.id;
-    const result = await db.query(
-      `SELECT 
-        i.id, 
-        i.status,
-        i.form_data,
-        i.created_at,
-        i.submitted_at
-      FROM inspections i
-      WHERE i.engineer_id = $1
-      ORDER BY i.id DESC`,
-      [engineerId]
-    );
+    const role = req.user.role;
+    let result;
+
+    if (role === 'main_engineer') {
+      result = await db.query(
+        `SELECT 
+          i.id, 
+          i.status,
+          i.form_data,
+          i.created_at,
+          i.submitted_at,
+          u.name as engineer_name
+        FROM inspections i
+        JOIN users u ON i.engineer_id = u.id
+        WHERE u.supervisor_id = $1 OR i.engineer_id = $1
+        ORDER BY i.id DESC`,
+        [engineerId]
+      );
+    } else {
+      result = await db.query(
+        `SELECT 
+          i.id, 
+          i.status,
+          i.form_data,
+          i.created_at,
+          i.submitted_at
+        FROM inspections i
+        WHERE i.engineer_id = $1
+        ORDER BY i.id DESC`,
+        [engineerId]
+      );
+    }
 
     return res.json({
       success: true,
@@ -311,17 +331,35 @@ exports.getEngineerInspectionById = async (req, res) => {
   const engineerId = req.user.id;
 
   try {
-    const result = await db.query(
-      `SELECT 
-        i.id, 
-        i.status,
-        i.form_data,
-        i.created_at,
-        i.submitted_at
-      FROM inspections i
-      WHERE i.id = $1 AND i.engineer_id = $2`,
-      [id, engineerId]
-    );
+    let result;
+    if (req.user.role === 'main_engineer') {
+      result = await db.query(
+        `SELECT 
+          i.id, 
+          i.status,
+          i.form_data,
+          i.created_at,
+          i.submitted_at,
+          i.engineer_id
+        FROM inspections i
+        JOIN users u ON i.engineer_id = u.id
+        WHERE i.id = $1 AND (i.engineer_id = $2 OR u.supervisor_id = $2)`,
+        [id, engineerId]
+      );
+    } else {
+      result = await db.query(
+        `SELECT 
+          i.id, 
+          i.status,
+          i.form_data,
+          i.created_at,
+          i.submitted_at,
+          i.engineer_id
+        FROM inspections i
+        WHERE i.id = $1 AND i.engineer_id = $2`,
+        [id, engineerId]
+      );
+    }
 
     if (result.rows.length === 0) {
       return res.status(404).json({
@@ -358,7 +396,16 @@ exports.downloadInspectionPptx = async (req, res) => {
   const engineerId = req.user.id;
 
   try {
-    const inspectionCheck = await db.query('SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2', [id, engineerId]);
+    let query = 'SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2';
+    let params = [id, engineerId];
+    if (req.user.role === 'main_engineer') {
+      query = `
+        SELECT i.status FROM inspections i
+        JOIN users u ON i.engineer_id = u.id
+        WHERE i.id = $1 AND (i.engineer_id = $2 OR u.supervisor_id = $2)
+      `;
+    }
+    const inspectionCheck = await db.query(query, params);
     if (inspectionCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -393,7 +440,16 @@ exports.downloadInspectionPdf = async (req, res) => {
   const engineerId = req.user.id;
 
   try {
-    const inspectionCheck = await db.query('SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2', [id, engineerId]);
+    let query = 'SELECT status FROM inspections WHERE id = $1 AND engineer_id = $2';
+    let params = [id, engineerId];
+    if (req.user.role === 'main_engineer') {
+      query = `
+        SELECT i.status FROM inspections i
+        JOIN users u ON i.engineer_id = u.id
+        WHERE i.id = $1 AND (i.engineer_id = $2 OR u.supervisor_id = $2)
+      `;
+    }
+    const inspectionCheck = await db.query(query, params);
     if (inspectionCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,

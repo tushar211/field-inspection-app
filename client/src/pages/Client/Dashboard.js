@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiUrl } from '../../services/api';
 import axios from 'axios';
 import { ClipboardList, FileDown, Eye, AlertCircle } from 'lucide-react';
 
@@ -32,7 +32,7 @@ const Dashboard = () => {
     setDownloadingId(id);
     setError('');
     try {
-      const apiUrlBase = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+      const apiUrlBase = getApiUrl();
       const response = await axios.get(`${apiUrlBase}/client/inspections/${id}/pdf`, {
         withCredentials: true,
         responseType: 'blob'

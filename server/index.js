@@ -8,9 +8,11 @@ const fs = require('fs');
 const bcrypt = require('bcrypt');
 const db = require('./config/db');
 
-require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
+// Trust Nginx reverse proxy headers (required for express-rate-limit & secure proxy IPs)
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 
 // Ensure logs, uploads, and pdfs directories exist
@@ -41,11 +43,19 @@ app.use(
 // Hide X-Powered-By header
 app.disable('x-powered-by');
 
-// CORS configurations
-const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+// CORS configurations (supports comma-separated origins in CLIENT_URL)
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
 app.use(
   cors({
-    origin: clientUrl,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
@@ -70,11 +80,13 @@ const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const engineerRoutes = require('./routes/engineerRoutes');
 const clientRoutes = require('./routes/clientRoutes');
+const commentRoutes = require('./routes/commentRoutes');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/engineer', engineerRoutes);
 app.use('/api/client', clientRoutes);
+app.use('/api/comments', commentRoutes);
 
 // Wildcard route to serve React index.html (dynamically checking existence)
 app.get('*', (req, res, next) => {

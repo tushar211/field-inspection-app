@@ -43,7 +43,7 @@ exports.generatePdf = async (inspectionId) => {
 
   // Run Puppeteer
   const browser = await puppeteer.launch({
-    args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     headless: 'new'
   });
 
@@ -152,6 +152,21 @@ function buildHtmlReport(inspection, siteName, slides) {
             </div>
           </div>
         `;
+      } else if (slide.layout === 'title_three_images') {
+        contentHtml = `
+          <h2 class="slide-title">Step ${index + 1}: ${slide.title || 'Site Details'}</h2>
+          <div class="three-split-grid">
+            <div class="image-box">
+              ${slide.image_1 ? renderLocalImage(slide.image_1) : '<div class="placeholder-img">No Image (Left)</div>'}
+            </div>
+            <div class="image-box">
+              ${slide.image_2 ? renderLocalImage(slide.image_2) : '<div class="placeholder-img">No Image (Middle)</div>'}
+            </div>
+            <div class="image-box">
+              ${slide.image_3 ? renderLocalImage(slide.image_3) : '<div class="placeholder-img">No Image (Right)</div>'}
+            </div>
+          </div>
+        `;
       }
 
       slidesHtml += `
@@ -249,7 +264,9 @@ function buildHtmlReport(inspection, siteName, slides) {
           justify-content: center;
           align-items: center;
           width: 100%;
+          max-width: 280px;
           height: calc(100% - 70px);
+          margin: 0 auto;
           overflow: hidden;
           border: 1px solid #e2e8f0;
           border-radius: 8px;
@@ -263,12 +280,39 @@ function buildHtmlReport(inspection, siteName, slides) {
         .split-grid {
           display: flex;
           justify-content: space-between;
+          align-items: center;
           gap: 20px;
           width: 100%;
           height: calc(100% - 70px);
         }
+        .three-split-grid {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 15px;
+          width: 100%;
+          height: calc(100% - 70px);
+        }
+        .three-split-grid .image-box {
+          width: 33%;
+          height: 60mm;
+          border: 1px solid #e2e8f0;
+          border-radius: 8px;
+          overflow: hidden;
+          background-color: #f8fafc;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          position: relative;
+        }
+        .three-split-grid .image-box img {
+          max-width: 100%;
+          max-height: 60mm;
+          object-fit: contain;
+        }
         .image-box {
           width: 50%;
+          height: 80mm;
           border: 1px solid #e2e8f0;
           border-radius: 8px;
           overflow: hidden;
@@ -280,7 +324,7 @@ function buildHtmlReport(inspection, siteName, slides) {
         }
         .image-box img {
           max-width: 100%;
-          max-height: 110mm;
+          max-height: 80mm;
           object-fit: contain;
         }
         .relative-box {

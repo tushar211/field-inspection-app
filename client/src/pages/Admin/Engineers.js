@@ -20,6 +20,8 @@ const Engineers = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [role, setRole] = useState('engineer');
+  const [supervisorId, setSupervisorId] = useState('');
 
   const fetchEngineers = async () => {
     try {
@@ -45,6 +47,8 @@ const Engineers = () => {
     setEmail('');
     setPassword('');
     setIsActive(true);
+    setRole('engineer');
+    setSupervisorId('');
     setError('');
   };
 
@@ -63,6 +67,8 @@ const Engineers = () => {
     setMobile(engineer.mobile || '');
     setEmail(engineer.email || '');
     setIsActive(engineer.is_active);
+    setRole(engineer.role || 'engineer');
+    setSupervisorId(engineer.supervisor_id || '');
     setIsModalOpen(true);
   };
 
@@ -76,6 +82,8 @@ const Engineers = () => {
       engineer_id: engineerId,
       mobile,
       email: email || null,
+      role,
+      supervisor_id: role === 'engineer' && supervisorId ? parseInt(supervisorId) : null,
       is_active: isActive
     };
 
@@ -163,6 +171,8 @@ const Engineers = () => {
             <tr>
               <th>Name</th>
               <th>ID</th>
+              <th>Role</th>
+              <th>Supervisor</th>
               <th>Mobile</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
@@ -176,6 +186,20 @@ const Engineers = () => {
                   <span style={{ fontFamily: 'monospace', background: 'rgba(255,255,255,0.05)', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.82rem' }}>
                     {eng.engineer_id}
                   </span>
+                </td>
+                <td style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    padding: '0.1rem 0.4rem',
+                    borderRadius: '4px',
+                    background: eng.role === 'main_engineer' ? 'rgba(139, 92, 246, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                    color: eng.role === 'main_engineer' ? '#a78bfa' : '#60a5fa'
+                  }}>
+                    {eng.role === 'main_engineer' ? 'Lead' : 'Sub'}
+                  </span>
+                </td>
+                <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  {eng.supervisor_id ? (engineers.find(e => e.id === eng.supervisor_id)?.name || 'Lead') : '-'}
                 </td>
                 <td style={{ fontSize: '0.85rem' }}>{eng.mobile || 'N/A'}</td>
                 <td>
@@ -207,7 +231,7 @@ const Engineers = () => {
             ))}
             {engineers.length === 0 && (
               <tr>
-                <td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
+                <td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
                   No engineers registered. Click 'Add Engineer' to onboard.
                 </td>
               </tr>
@@ -278,6 +302,36 @@ const Engineers = () => {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="eng-role">Role</label>
+                <select
+                  id="eng-role"
+                  className="form-input"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                >
+                  <option value="engineer">Sub Engineer (General Field Staff)</option>
+                  <option value="main_engineer">Lead Engineer (Supervisor)</option>
+                </select>
+              </div>
+
+              {role === 'engineer' && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="eng-supervisor">Lead Engineer Supervisor</label>
+                  <select
+                    id="eng-supervisor"
+                    className="form-input"
+                    value={supervisorId}
+                    onChange={(e) => setSupervisorId(e.target.value)}
+                  >
+                    <option value="">-- No Supervisor Assigned --</option>
+                    {engineers.filter(e => e.role === 'main_engineer' && e.id !== selectedId).map(lead => (
+                      <option key={lead.id} value={lead.id}>{lead.name} ({lead.engineer_id})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="form-group">
                 <label className="form-label" htmlFor="eng-password">Password {editMode && '(Leave blank to keep unchanged)'}</label>
