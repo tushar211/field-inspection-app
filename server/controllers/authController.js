@@ -5,10 +5,16 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const JWT_SECRET = process.env.JWT_SECRET;
+const useSecureCookies =
+  process.env.COOKIE_SECURE === 'true' ||
+  (process.env.COOKIE_SECURE !== 'false' &&
+    process.env.NODE_ENV === 'production' &&
+    (process.env.CLIENT_URL || '').startsWith('https://'));
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  secure: useSecureCookies,
+  sameSite: useSecureCookies ? 'none' : 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
 };
 
@@ -332,8 +338,8 @@ exports.getSelf = async (req, res) => {
 exports.logout = async (req, res) => {
   res.clearCookie('token', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+    secure: useSecureCookies,
+    sameSite: useSecureCookies ? 'none' : 'lax'
   });
   return res.json({
     success: true,
