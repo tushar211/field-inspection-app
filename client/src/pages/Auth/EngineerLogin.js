@@ -11,7 +11,7 @@ const EngineerLogin = () => {
     if (!authLoading && user) {
       if (user.role === 'admin') {
         navigate('/admin/dashboard', { replace: true });
-      } else if (user.role === 'engineer') {
+      } else if (user.role === 'engineer' || user.role === 'main_engineer') {
         navigate('/engineer/dashboard', { replace: true });
       } else {
         navigate('/dashboard', { replace: true });

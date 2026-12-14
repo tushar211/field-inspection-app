@@ -7,6 +7,8 @@ import ThemeToggle from './components/ThemeToggle';
 
 // Auth Pages
 import ClientLogin from './pages/Auth/ClientLogin';
+import AdminLogin from './pages/Auth/AdminLogin';
+import EngineerLogin from './pages/Auth/EngineerLogin';
 
 // Admin Pages
 import AdminDashboard from './pages/Admin/Dashboard';
@@ -30,7 +32,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   if (!user) {
     // If not authenticated, redirect to the corresponding login portal
     if (allowedRoles.includes('admin')) {
-      return <Navigate to="/admin" replace />;
+      return <Navigate to="/admin/login" replace />;
     } else if (allowedRoles.includes('engineer') || allowedRoles.includes('main_engineer')) {
       return <Navigate to="/engineer/login" replace />;
     } else {
@@ -85,8 +87,9 @@ const App = () => {
             {/* Landing & Shared Login Routes */}
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<ClientLogin />} />
-            <Route path="/admin/login" element={<Navigate to="/login" replace />} />
-            <Route path="/engineer/login" element={<Navigate to="/login" replace />} />
+            <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/engineer/login" element={<EngineerLogin />} />
 
             {/* Admin Dashboard Protected Routes */}
             <Route

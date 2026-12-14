@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Smartphone, Lock, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Smartphone, Lock, AlertCircle, CheckCircle, ArrowLeft, UserCheck, Mail, KeyRound } from 'lucide-react';
 
 const ClientLogin = () => {
-  const { sendOtp, verifyOtp, user, loading: authLoading } = useAuth();
+  const { loginAdmin, loginEngineer, sendOtp, verifyOtp, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -18,14 +18,53 @@ const ClientLogin = () => {
       }
     }
   }, [user, authLoading, navigate]);
-  
+
+  const [loginMode, setLoginMode] = useState('engineer'); // 'engineer' | 'admin' | 'otp'
+  const [engineerId, setEngineerId] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const switchMode = (mode) => {
+    setLoginMode(mode);
+    setError('');
+    setSuccess('');
+    setPassword('');
+    setOtpSent(false);
+    setOtp('');
+  };
+
+  const handlePasswordLogin = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    setLoading(true);
+
+    try {
+      if (loginMode === 'admin') {
+        const res = await loginAdmin(email, password);
+        if (res.success) {
+          navigate('/admin/dashboard', { replace: true });
+        }
+      } else {
+        const res = await loginEngineer(engineerId, password);
+        if (res.success) {
+          navigate('/engineer/dashboard', { replace: true });
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Invalid credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
@@ -56,7 +95,6 @@ const ClientLogin = () => {
     try {
       const res = await verifyOtp(mobile, otp);
       if (res.success) {
-        // Redirection will happen automatically via useEffect based on user.role
         if (res.data.role === 'admin') {
           navigate('/admin/dashboard', { replace: true });
         } else {
@@ -77,6 +115,19 @@ const ClientLogin = () => {
     setSuccess('');
   };
 
+  const tabButtonStyle = (active) => ({
+    flex: 1,
+    padding: '0.55rem 0.75rem',
+    borderRadius: 'var(--radius-sm)',
+    border: active ? '1px solid var(--color-primary)' : '1px solid var(--border-color)',
+    background: active ? 'var(--color-primary)' : 'transparent',
+    color: active ? '#ffffff' : 'var(--text-muted)',
+    fontWeight: 600,
+    fontSize: '0.85rem',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease'
+  });
+
   return (
     <div className="auth-page">
       <div className="glass-card auth-card">
@@ -85,7 +136,20 @@ const ClientLogin = () => {
             <img src="/logo.png" alt="Nandan Group Logo" style={{ height: '70px', objectFit: 'contain', display: 'block' }} />
           </div>
           <h2 className="auth-title">Field Inspection Portal</h2>
-          <p className="auth-subtitle">Unified portal login for Administrators and Engineers</p>
+          <p className="auth-subtitle">Sign in for Administrators and Engineers</p>
+        </div>
+
+        {/* Mode Switcher */}
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+          <button type="button" onClick={() => switchMode('engineer')} style={tabButtonStyle(loginMode === 'engineer')}>
+            Engineer
+          </button>
+          <button type="button" onClick={() => switchMode('admin')} style={tabButtonStyle(loginMode === 'admin')}>
+            Admin
+          </button>
+          <button type="button" onClick={() => switchMode('otp')} style={tabButtonStyle(loginMode === 'otp')}>
+            OTP
+          </button>
         </div>
 
         {error && (
@@ -102,7 +166,72 @@ const ClientLogin = () => {
           </div>
         )}
 
-        {!otpSent ? (
+        {loginMode !== 'otp' ? (
+          <form onSubmit={handlePasswordLogin}>
+            {loginMode === 'admin' ? (
+              <div className="form-group">
+                <label className="form-label" htmlFor="admin-email-input">Admin Email</label>
+                <div style={{ position: 'relative' }}>
+                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                    <Mail size={18} />
+                  </span>
+                  <input
+                    id="admin-email-input"
+                    type="email"
+                    className="form-input"
+                    placeholder="admin@fimapp.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    style={{ paddingLeft: '40px' }}
+                    required
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="form-group">
+                <label className="form-label" htmlFor="engineer-id-input">Engineer ID</label>
+                <div style={{ position: 'relative' }}>
+                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                    <UserCheck size={18} />
+                  </span>
+                  <input
+                    id="engineer-id-input"
+                    type="text"
+                    className="form-input"
+                    placeholder="LEAD001 or SUB001"
+                    value={engineerId}
+                    onChange={(e) => setEngineerId(e.target.value)}
+                    style={{ paddingLeft: '40px' }}
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="form-group" style={{ marginBottom: '2rem' }}>
+              <label className="form-label" htmlFor="password-input">Password</label>
+              <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                  <KeyRound size={18} />
+                </span>
+                <input
+                  id="password-input"
+                  type="password"
+                  className="form-input"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={{ paddingLeft: '40px' }}
+                  required
+                />
+              </div>
+            </div>
+
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
+              {loading ? 'Signing In...' : (loginMode === 'admin' ? 'Sign In as Admin' : 'Sign In as Engineer')}
+            </button>
+          </form>
+        ) : !otpSent ? (
           /* Step 1: Input Mobile Number */
           <form onSubmit={handleSendOtp}>
             <div className="form-group" style={{ marginBottom: '2rem' }}>
@@ -168,7 +297,11 @@ const ClientLogin = () => {
         )}
 
         <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          <p>Please enter your registered mobile number to receive a secure one-time passcode.</p>
+          <p>
+            {loginMode === 'otp'
+              ? 'Please enter your registered mobile number to receive a one-time passcode.'
+              : 'Use your assigned credentials to sign in without OTP.'}
+          </p>
         </div>
       </div>
     </div>
