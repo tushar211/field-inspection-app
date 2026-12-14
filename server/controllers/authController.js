@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
+const { sendOtpSms } = require('../utils/smsService');
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
@@ -170,6 +171,34 @@ exports.engineerLogin = async (req, res) => {
   }
 };
 
+const normalizeMobile = (input) => {
+  const trimmed = String(input || '').trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return digits.slice(1);
+  }
+  return digits || trimmed;
+};
+
+const findStaffByMobile = async (mobileInput) => {
+  const raw = String(mobileInput || '').trim();
+  const normalized = normalizeMobile(raw);
+  let result = await db.query(
+    'SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)',
+    [raw, 'admin', 'engineer', 'main_engineer']
+  );
+  if (result.rows.length === 0 && normalized !== raw) {
+    result = await db.query(
+      'SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)',
+      [normalized, 'admin', 'engineer', 'main_engineer']
+    );
+  }
+  return result.rows[0] || null;
+};
+
 // Send OTP
 exports.sendOtp = async (req, res) => {
   const { mobile } = req.body;
@@ -185,8 +214,8 @@ exports.sendOtp = async (req, res) => {
 
   try {
     // Validate that the mobile number exists for an admin or engineer
-    const userCheck = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)', [mobile, 'admin', 'engineer', 'main_engineer']);
-    if (userCheck.rows.length === 0) {
+    const user = await findStaffByMobile(mobile);
+    if (!user) {
       return res.status(404).json({
         success: false,
         data: null,
@@ -199,21 +228,25 @@ exports.sendOtp = async (req, res) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
 
-    // Save to otp_logs
+    // Save to otp_logs using the canonical stored mobile
     await db.query(
       'INSERT INTO otp_logs (mobile, otp, expires_at, used) VALUES ($1, $2, $3, $4)',
-      [mobile, otp, expiresAt, false]
+      [user.mobile, otp, expiresAt, false]
     );
 
-    // Mock OTP logic
-    console.log(`\n========================================`);
-    console.log(`[MOCK OTP] Mobile: ${mobile} | OTP: ${otp}`);
-    console.log(`========================================\n`);
+    const smsResult = await sendOtpSms(user.mobile, otp);
+    if (!smsResult.sent) {
+      console.log(`\n========================================`);
+      console.log(`[MOCK OTP] Mobile: ${user.mobile} | OTP: ${otp}`);
+      console.log(`========================================\n`);
+    }
 
     return res.json({
       success: true,
-      data: process.env.NODE_ENV === 'production' ? null : { otp },
-      message: `OTP sent successfully. (Mocked - check server console)`,
+      data: smsResult.sent || process.env.NODE_ENV === 'production' ? null : { otp },
+      message: smsResult.sent
+        ? 'OTP sent to your registered mobile number via SMS.'
+        : 'OTP sent successfully. (Mocked - check server console)',
       error: null
     });
   } catch (error) {
@@ -221,7 +254,7 @@ exports.sendOtp = async (req, res) => {
     return res.status(500).json({
       success: false,
       data: null,
-      message: 'Failed to send OTP.',
+      message: error.message || 'Failed to send OTP.',
       error: error.message
     });
   }
@@ -241,10 +274,20 @@ exports.verifyOtp = async (req, res) => {
   }
 
   try {
+    const user = await findStaffByMobile(mobile);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'User account not found or access denied.',
+        error: 'Not Found'
+      });
+    }
+
     // Check if matching, unused, and active OTP exists
     const otpResult = await db.query(
       'SELECT * FROM otp_logs WHERE mobile = $1 AND otp = $2 AND used = FALSE AND expires_at > NOW() ORDER BY id DESC LIMIT 1',
-      [mobile, otp]
+      [user.mobile, String(otp).trim()]
     );
 
     if (otpResult.rows.length === 0) {
@@ -260,20 +303,6 @@ exports.verifyOtp = async (req, res) => {
 
     // Mark OTP as used
     await db.query('UPDATE otp_logs SET used = TRUE WHERE id = $1', [log.id]);
-
-    // Check if user exists in the database
-    let userResult = await db.query('SELECT * FROM users WHERE mobile = $1 AND role IN ($2, $3, $4)', [mobile, 'admin', 'engineer', 'main_engineer']);
-    
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        data: null,
-        message: 'User account not found or access denied.',
-        error: 'Not Found'
-      });
-    }
-
-    const user = userResult.rows[0];
 
     if (!user.is_active) {
       return res.status(403).json({

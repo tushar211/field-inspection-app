@@ -37,8 +37,8 @@ const ClientLogin = () => {
       const res = await sendOtp(mobile);
       if (res.success) {
         setOtpSent(true);
-        const mockOtpText = res.data && res.data.otp ? ` (Mock OTP: ${res.data.otp})` : ' (check server console log)';
-        setSuccess(`OTP sent successfully!${mockOtpText}`);
+        const mockOtpText = res.data && res.data.otp ? ` (Mock OTP: ${res.data.otp})` : '';
+        setSuccess(mockOtpText ? `OTP sent successfully!${mockOtpText}` : (res.message || 'OTP sent to your mobile number via SMS.'));
       }
     } catch (err) {
       setError(err.message || 'Failed to send OTP. Make sure mobile number is valid and registered.');
