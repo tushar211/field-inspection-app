@@ -104,13 +104,14 @@ const SlideComments = ({ inspectionId, slideIndex }) => {
     return (
       <div 
         style={{ 
-          marginLeft: depth > 0 ? '1.5rem' : '0', 
+          marginLeft: depth > 0 ? (depth <= 2 ? '0.85rem' : '0.4rem') : '0', 
           borderLeft: depth > 0 ? '1.5px solid var(--border-color)' : 'none',
-          paddingLeft: depth > 0 ? '1rem' : '0',
+          paddingLeft: depth > 0 ? '0.65rem' : '0',
           marginTop: '0.75rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.25rem'
+          gap: '0.25rem',
+          minWidth: 0
         }}
       >
         <div 
@@ -195,11 +196,12 @@ const SlideComments = ({ inspectionId, slideIndex }) => {
           <form 
             onSubmit={(e) => handlePostComment(e, comment.id)} 
             style={{ 
-              marginLeft: '1rem', 
+              marginLeft: '0.5rem', 
               display: 'flex', 
               gap: '0.5rem', 
               marginTop: '0.4rem',
-              alignItems: 'center'
+              alignItems: 'center',
+              flexWrap: 'wrap'
             }}
           >
             <input 
@@ -208,7 +210,7 @@ const SlideComments = ({ inspectionId, slideIndex }) => {
               placeholder={`Reply to ${comment.user_name}...`} 
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
-              style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', flex: 1 }}
+              style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', flex: '1 1 160px', minWidth: 0 }}
               required
               autoFocus
             />

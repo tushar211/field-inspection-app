@@ -62,8 +62,8 @@ const Dashboard = () => {
   return (
     <div className="main-content">
       <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontSize: '2.5rem', fontWeight: 800, fontFamily: 'var(--font-title)' }}>My Inspections</h1>
-        <p style={{ color: 'var(--text-muted)' }}>View and download PDF reports of inspections conducted for your premises</p>
+        <h1 className="page-title">My Inspections</h1>
+        <p className="page-subtitle">View and download PDF reports of inspections conducted for your premises</p>
       </div>
 
       {error && (

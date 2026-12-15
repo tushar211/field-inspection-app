@@ -189,8 +189,8 @@ const InspectionDetail = () => {
         <h3 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', color: 'var(--text-muted)' }}>Site Slides Review</h3>
         
         {slides.map((slide, slideIdx) => (
-          <div key={slide.id || slideIdx} className="glass-card" style={{ padding: '2rem' }}>
-            <h4 style={{ fontSize: '1.25rem', color: 'var(--color-primary)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
+          <div key={slide.id || slideIdx} className="glass-card">
+            <h4 style={{ fontSize: '1.15rem', color: 'var(--color-primary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
               <ShieldCheck size={20} /> Slide {slideIdx + 1}: {slide.title || 'Slide Title'}
               <span style={{ marginLeft: 'auto', fontSize: '0.75rem', padding: '0.1rem 0.5rem', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 {slide.layout.replace(/_/g, ' ')}
@@ -199,7 +199,7 @@ const InspectionDetail = () => {
 
             {/* Layout 1: Only Title */}
             {slide.layout === 'only_title' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', padding: '1.5rem', borderRadius: 'var(--radius-sm)', width: '80%', margin: '0 auto', textAlign: 'center' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', padding: '1.25rem', borderRadius: 'var(--radius-sm)', width: '100%', maxWidth: '520px', margin: '0 auto', textAlign: 'center' }}>
                 <h3 style={{ fontSize: '1.8rem', color: 'var(--color-secondary)' }}>{slide.title || 'Presentation'}</h3>
                 <div>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Name Of Building</span>

@@ -82,7 +82,7 @@ const InspectionDetail = () => {
 
   return (
     <div className="main-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <button onClick={() => navigate('/dashboard')} className="btn btn-secondary" style={{ display: 'flex', gap: '0.25rem' }}>
           <ArrowLeft size={16} /> Back to Reports
         </button>
@@ -100,9 +100,9 @@ const InspectionDetail = () => {
 
       {/* Report Header Metadata Card */}
       <div className="glass-card" style={{ marginBottom: '2.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.8rem', fontFamily: 'var(--font-title)' }}>Inspection Report #{inspection.id}</h2>
+            <h2 style={{ fontSize: 'clamp(1.3rem, 4vw, 1.8rem)', fontFamily: 'var(--font-title)' }}>Inspection Report #{inspection.id}</h2>
             <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>Type: <strong>{inspection.template_name}</strong></span>
           </div>
           <span className="status-badge status-submitted" style={{ padding: '0.4rem 1rem', fontSize: '0.9rem' }}>
@@ -150,7 +150,7 @@ const InspectionDetail = () => {
 
               {/* Text Fields Grid */}
               {hasFormData && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
                   {slideFields.map((field) => {
                     if (field.type === 'before_after') return null;
                     const answer = slideAnswers[field.id] !== undefined ? slideAnswers[field.id] : 'N/A';

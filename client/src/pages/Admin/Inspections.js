@@ -138,7 +138,7 @@ const Inspections = () => {
       {/* Filters bar */}
       <div className="glass-card" style={{ padding: '1rem', marginBottom: '1.5rem' }}>
         <form onSubmit={handleSearchSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="filters-grid">
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Engineer</label>
               <div style={{ position: 'relative' }}>

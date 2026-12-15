@@ -979,10 +979,12 @@ const InspectionForm = () => {
               key={slide.id}
               className="glass-card"
               style={{ 
-                padding: '1rem 1.5rem', 
+                padding: '0.9rem 1rem', 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
                 background: 'rgba(255,255,255,0.015)',
                 border: '1px solid var(--border-color)',
                 borderRadius: 'var(--radius-sm)',
@@ -991,7 +993,7 @@ const InspectionForm = () => {
               onClick={() => handleOpenEditor(idx)}
             >
               {/* Left move handles & name */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 200px', minWidth: 0 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   <button 
                     onClick={(e) => { e.stopPropagation(); handleMoveSlide(idx, -1); }} 
@@ -1064,10 +1066,10 @@ const InspectionForm = () => {
       {/* --- ADD SLIDE LAYOUT SELECTOR MODAL --- */}
       {isAddModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsAddModalOpen(false)}>
-          <div className="glass-card modal-content" style={{ maxWidth: '600px', padding: '2rem' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', textAlign: 'center' }}>Select Slide Layout</h3>
+          <div className="glass-card modal-content" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', textAlign: 'center' }}>Select Slide Layout</h3>
             
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem' }}>
+          <div className="layout-picker-grid">
               
               {/* 1. Only Title */}
               <div 
@@ -1159,7 +1161,7 @@ const InspectionForm = () => {
       {/* --- PREVIEW MODAL --- */}
       {isPreviewOpen && slides.length > 0 && (
         <div className="modal-backdrop" onClick={() => setIsPreviewOpen(false)}>
-          <div className="glass-card modal-content" style={{ maxWidth: '900px', width: '95%', padding: '1.25rem' }} onClick={(e) => e.stopPropagation()}>
+          <div className="glass-card modal-content" style={{ maxWidth: '900px', width: '100%' }} onClick={(e) => e.stopPropagation()}>
             
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -1549,7 +1551,6 @@ const InspectionForm = () => {
                     paddingTop: '5px',
                     display: 'flex',
                     justifyContent: 'space-between',
-                    width: '100%',
                     position: 'absolute',
                     bottom: '15px',
                     left: '2rem',
