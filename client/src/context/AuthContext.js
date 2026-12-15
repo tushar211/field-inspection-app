@@ -27,6 +27,12 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
+  const loginWithPassword = async (identifier, password) => {
+    const res = await api.post('/auth/login', { identifier, password });
+    if (res.success) setUser(res.data);
+    return res;
+  };
+
   const loginAdmin = async (email, password) => {
     const res = await api.post('/auth/admin-login', { email, password });
     if (res.success) setUser(res.data);
@@ -66,6 +72,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         loading,
+        loginWithPassword,
         loginAdmin,
         loginEngineer,
         sendOtp,

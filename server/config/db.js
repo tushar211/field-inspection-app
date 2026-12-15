@@ -75,19 +75,19 @@ const emulateQuery = async (text, params = []) => {
       return { rows: [{ now: new Date() }] };
     }
 
-    // 2. Auth: Admin login lookup
-    if (sql.includes('SELECT * FROM users WHERE email = $1 AND role = $2')) {
+    // 2. Auth: Admin / unified email login lookup
+    if (sql.includes('SELECT * FROM users WHERE email = $1 AND role')) {
       const email = params[0]?.toLowerCase();
-      const role = params[1];
-      const rows = inMemoryDb.users.filter(u => u.email === email && u.role === role);
+      const roles = params.slice(1);
+      const rows = inMemoryDb.users.filter(u => u.email === email && roles.includes(u.role));
       return { rows };
     }
 
     // 3. Auth: Engineer login lookup
-    if (sql.includes('SELECT * FROM users WHERE engineer_id = $1 AND role = $2')) {
+    if (sql.includes('SELECT * FROM users WHERE engineer_id = $1 AND role')) {
       const engId = params[0];
-      const role = params[1];
-      const rows = inMemoryDb.users.filter(u => u.engineer_id === engId && u.role === role);
+      const roles = params.slice(1);
+      const rows = inMemoryDb.users.filter(u => u.engineer_id === engId && roles.includes(u.role));
       return { rows };
     }
 

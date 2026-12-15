@@ -5,6 +5,7 @@ const { authLimiter } = require('../middleware/rateLimiters');
 const { authenticate } = require('../middleware/authMiddleware');
 
 // Auth endpoints with strict rate limiting
+router.post('/login', authLimiter, authController.passwordLogin);
 router.post('/admin-login', authLimiter, authController.adminLogin);
 router.post('/send-otp', authLimiter, authController.sendOtp);
 router.post('/verify-otp', authLimiter, authController.verifyOtp);

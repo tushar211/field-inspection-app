@@ -199,6 +199,106 @@ const findStaffByMobile = async (mobileInput) => {
   return result.rows[0] || null;
 };
 
+// Unified Password Login (Mobile Number, Email, or Engineer ID + Password)
+exports.passwordLogin = async (req, res) => {
+  const rawIdentifier = (req.body.identifier || req.body.mobile || req.body.email || req.body.engineer_id || '').trim();
+  const { password } = req.body;
+
+  if (!rawIdentifier || !password) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Mobile number (or Email / ID) and password are required.',
+      error: 'Bad Request'
+    });
+  }
+
+  try {
+    let user = await findStaffByMobile(rawIdentifier);
+
+    if (!user && rawIdentifier.includes('@')) {
+      const emailRes = await db.query(
+        'SELECT * FROM users WHERE email = $1 AND role IN ($2, $3, $4)',
+        [rawIdentifier.toLowerCase(), 'admin', 'engineer', 'main_engineer']
+      );
+      user = emailRes.rows[0] || null;
+    }
+
+    if (!user) {
+      const engRes = await db.query(
+        'SELECT * FROM users WHERE engineer_id = $1 AND role IN ($2, $3)',
+        [rawIdentifier, 'engineer', 'main_engineer']
+      );
+      user = engRes.rows[0] || null;
+    }
+
+    if (!user || !user.password_hash) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid credentials.',
+        error: 'Unauthorized'
+      });
+    }
+
+    if (!user.is_active) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        message: 'Your account has been deactivated. Contact administrator.',
+        error: 'Forbidden'
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        data: null,
+        message: 'Invalid credentials.',
+        error: 'Unauthorized'
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        name: user.name,
+        email: user.email || null,
+        mobile: user.mobile || null,
+        role: user.role,
+        engineer_id: user.engineer_id || null
+      },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.cookie('token', token, COOKIE_OPTIONS);
+
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email || null,
+        mobile: user.mobile || null,
+        role: user.role,
+        engineer_id: user.engineer_id || null
+      },
+      message: 'Logged in successfully.',
+      error: null
+    });
+  } catch (error) {
+    console.error('Error in passwordLogin:', error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Internal server error.',
+      error: error.message
+    });
+  }
+};
+
 // Send OTP
 exports.sendOtp = async (req, res) => {
   const { mobile } = req.body;
