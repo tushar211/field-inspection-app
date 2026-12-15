@@ -52,7 +52,7 @@ fi
 
 # Step 5: Restart process manager
 echo "Step 5: Restarting PM2 process..."
-pm2 startOrGracefulReload ecosystem.config.js --env production
+pm2 startOrGracefulReload ecosystem.config.js --env production --update-env
 pm2 save
 
 # Step 6: Reload web server

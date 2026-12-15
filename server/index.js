@@ -8,7 +8,7 @@ const fs = require('fs');
 const bcrypt = require('bcrypt');
 const db = require('./config/db');
 
-require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '.env'), override: true });
 
 const app = express();
 // Trust Nginx reverse proxy headers (required for express-rate-limit & secure proxy IPs)
@@ -46,14 +46,16 @@ app.disable('x-powered-by');
 // CORS configurations (supports comma-separated origins in CLIENT_URL)
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
   .split(',')
-  .map(origin => origin.trim())
+  .map(origin => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : origin;
+      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
+      console.warn(`[CORS BLOCKED] Origin: "${origin}" | Allowed: ${allowedOrigins.join(', ')}`);
       return callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
