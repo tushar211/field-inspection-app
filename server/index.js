@@ -43,24 +43,32 @@ app.use(
 // Hide X-Powered-By header
 app.disable('x-powered-by');
 
-// CORS configurations (supports comma-separated origins in CLIENT_URL)
+// CORS configurations (supports comma-separated origins in CLIENT_URL plus same-host requests)
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
   .split(',')
   .map(origin => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : origin;
-      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
-      console.warn(`[CORS BLOCKED] Origin: "${origin}" | Allowed: ${allowedOrigins.join(', ')}`);
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : origin;
+    const host = req.get('host');
+    const isSameHost =
+      Boolean(host && normalizedOrigin) &&
+      (normalizedOrigin === `https://${host}` || normalizedOrigin === `http://${host}`);
+    const isAllowed = !normalizedOrigin || isSameHost || allowedOrigins.includes(normalizedOrigin);
+
+    if (!isAllowed) {
+      console.warn(`[CORS BLOCKED] Origin: "${origin}" | Host: "${host}" | Allowed: ${allowedOrigins.join(', ')}`);
       return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
+    }
+
+    return callback(null, {
+      origin: true,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
+    });
   })
 );
 
